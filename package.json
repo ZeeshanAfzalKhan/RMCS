@@ -1,0 +1,14 @@
+{
+  "name": "raja-mantri-chor-sipahi",
+  "version": "1.0.0",
+  "description": "Monorepo root for Raja-Mantri-Chor-Sipahi multiplayer game",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently -n server,client -c magenta,cyan \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
+    "install:all": "npm install --prefix server && npm install --prefix client",
+    "test": "npm run test --prefix server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}
