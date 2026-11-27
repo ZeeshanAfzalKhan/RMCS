@@ -1,39 +1,49 @@
-import { v4 as uuidv4 } from 'uuid';
 import { generateRoomCode } from './utils.js';
-import { assignRoles, computeScores, applyDeltas } from './gameEngine.js';
+import { getGame } from './games/index.js';
 
 /** @type {Map<string, Room>} */
 const rooms = new Map();
 
-function makeRoom(code) {
+function defaultOptionsForGame(game) {
+  const defaults = {};
+  for (const opt of game?.meta?.options ?? []) {
+    defaults[opt.id] = opt.default;
+  }
+  return defaults;
+}
+
+function makeRoom(code, gameId, game) {
   return {
     code,
+    gameId,
     players: new Map(),
-    phase: 'LOBBY',
-    roleMap: null,
-    scores: new Map(),
-    hasViewed: new Set(),
-    guessedThisRound: false,
-    rajaId: null,
-    sipahiId: null,
+    phase: 'LOBBY', // 'LOBBY' | 'PLAYING'
+    gameState: null,
     paused: false,
+    options: defaultOptionsForGame(game),
   };
 }
 
-/** Create a new room, retrying until code is unique. */
-export function createRoom() {
+/** Create a new room for a specific gameId, retrying until code is unique. */
+export function createRoom(gameId) {
+  const game = getGame(gameId);
+  if (!game) return null;
+
   let code;
   do {
     code = generateRoomCode();
   } while (rooms.has(code));
-  const room = makeRoom(code);
+  const room = makeRoom(code, gameId, game);
   rooms.set(code, room);
   return room;
 }
 
 /** Add a player to the room. Returns { ok, error? } */
 export function addPlayer(room, playerId, socketId, name) {
-  if (room.players.size >= 4) return { ok: false, error: 'Room is full.' };
+  const game = getGame(room.gameId);
+  const maxPlayers = game?.meta?.maxPlayers ?? 4;
+
+  if (room.players.size >= maxPlayers) return { ok: false, error: 'Room is full.' };
   if (room.phase !== 'LOBBY') return { ok: false, error: 'Game already in progress.' };
   for (const p of room.players.values()) {
     if (p.name === name) return { ok: false, error: 'Name already taken in this room.' };
@@ -48,7 +58,6 @@ export function addPlayer(room, playerId, socketId, name) {
     connected: true,
     disconnectTimer: null,
   });
-  room.scores.set(playerId, 0);
   return { ok: true };
 }
 
@@ -62,7 +71,17 @@ export function rejoinPlayer(room, playerId, socketId) {
   }
   player.socketId = socketId;
   player.connected = true;
-  room.paused = false;
+
+  // Unpause only if all players are connected
+  let anyDisconnected = false;
+  for (const p of room.players.values()) {
+    if (!p.connected) {
+      anyDisconnected = true;
+      break;
+    }
+  }
+  if (!anyDisconnected) room.paused = false;
+
   return { ok: true, player };
 }
 
@@ -80,8 +99,6 @@ export function markDisconnected(room, socketId) {
 /** Remove a player entirely. */
 export function removePlayer(room, playerId) {
   room.players.delete(playerId);
-  room.scores.delete(playerId);
-  room.hasViewed.delete(playerId);
 }
 
 /** Assign host to the longest-connected remaining player. */
@@ -98,71 +115,48 @@ export function promoteNewHost(room, excludePlayerId) {
   return newHost;
 }
 
-/** Deal roles and transition to DEALING. */
-export function dealRoles(room) {
-  const playerIds = [...room.players.keys()];
-  room.roleMap = assignRoles(playerIds);
-  room.hasViewed = new Set();
-  room.guessedThisRound = false;
-  room.rajaId = null;
-  room.sipahiId = null;
-  room.phase = 'DEALING';
+/** Return ordered array of { id, name } for game plugins. */
+export function getPlayerList(room) {
+  return [...room.players.values()].map((p) => ({ id: p.id, name: p.name }));
 }
 
-/** Record that a player has viewed their chit. Returns true if all have viewed. */
-export function recordViewed(room, playerId) {
-  room.hasViewed.add(playerId);
-  if (room.hasViewed.size === room.players.size) {
-    for (const [pid, role] of room.roleMap) {
-      if (role === 'Raja') room.rajaId = pid;
-      if (role === 'Sipahi') room.sipahiId = pid;
+export function updateRoomOptions(room, playerId, patch) {
+  if (!room) return { ok: false, error: 'Room not found.' };
+  const player = room.players.get(playerId);
+  if (!player?.isHost) {
+    return { ok: false, error: 'Only the host can change game options.' };
+  }
+  if (room.phase !== 'LOBBY') {
+    return { ok: false, error: 'Options can only be changed in the lobby.' };
+  }
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
+    return { ok: false, error: 'Invalid options payload.' };
+  }
+
+  const game = getGame(room.gameId);
+  const optionDefs = game?.meta?.options ?? [];
+  const nextOptions = { ...(room.options ?? defaultOptionsForGame(game)) };
+
+  for (const [key, value] of Object.entries(patch)) {
+    const def = optionDefs.find((o) => o.id === key);
+    if (!def) {
+      return { ok: false, error: `Unknown option: ${key}` };
     }
-    room.phase = 'GUESSING';
-    return true;
+    if (def.type === 'select') {
+      if (!Array.isArray(def.choices) || !def.choices.includes(value)) {
+        return { ok: false, error: `Invalid value for ${def.label || key}.` };
+      }
+    }
+    nextOptions[key] = value;
   }
-  return false;
+
+  room.options = nextOptions;
+  return { ok: true, options: nextOptions };
 }
 
-/** Process Sipahi's guess. Returns result object or error. */
-export function processSipahiGuess(room, sipahiSocketId, targetId) {
-  if (room.phase !== 'GUESSING') return { ok: false, error: 'Not in guessing phase.' };
-  const sipahiPlayer = room.players.get(room.sipahiId);
-  if (!sipahiPlayer || sipahiPlayer.socketId !== sipahiSocketId) {
-    return { ok: false, error: 'Only Sipahi can guess.' };
-  }
-  if (room.guessedThisRound) return { ok: false, error: 'Already guessed this round.' };
-
-  const targetPlayer = room.players.get(targetId);
-  if (!targetPlayer) return { ok: false, error: 'Invalid target.' };
-  const targetRole = room.roleMap.get(targetId);
-  if (targetRole !== 'Mantri' && targetRole !== 'Chor') {
-    return { ok: false, error: 'Target must be a hidden player (Mantri or Chor).' };
-  }
-
-  room.guessedThisRound = true;
-  const { deltas, outcome, correct } = computeScores(room.roleMap, targetId);
-  room.scores = applyDeltas(room.scores, deltas);
-  room.phase = 'RESULT';
-
-  const rolesPublic = {};
-  for (const [pid, role] of room.roleMap) rolesPublic[pid] = role;
-
-  const scoresSnapshot = {};
-  for (const [pid, score] of room.scores) scoresSnapshot[pid] = score;
-
-  const deltasSnapshot = {};
-  for (const [pid, delta] of deltas) deltasSnapshot[pid] = delta;
-
-  return { ok: true, rolesPublic, outcome, scoresSnapshot, deltasSnapshot, correct };
-}
-
-/** Reset room for the next round (scores persist). */
-export function resetForNextRound(room) {
-  room.roleMap = null;
-  room.hasViewed = new Set();
-  room.guessedThisRound = false;
-  room.rajaId = null;
-  room.sipahiId = null;
+export function resetRoomToLobby(room) {
+  room.phase = 'LOBBY';
+  room.gameState = null;
   room.paused = false;
 }
 
@@ -187,29 +181,43 @@ export function getPlayerBySocketId(room, socketId) {
 }
 
 export function deleteRoom(code) {
+  for (const room of rooms.values()) {
+    if (room.code === code) {
+      for (const p of room.players.values()) {
+        if (p.disconnectTimer) clearTimeout(p.disconnectTimer);
+      }
+      break;
+    }
+  }
   rooms.delete(code);
 }
 
 export function publicState(room) {
+  const game = getGame(room.gameId);
+  const scores = room.gameState?.scores;
+
   const players = [];
   for (const p of room.players.values()) {
+    const score =
+      scores instanceof Map
+        ? (scores.get(p.id) ?? 0)
+        : (scores && typeof scores === 'object' ? (scores[p.id] ?? 0) : 0);
     players.push({
       id: p.id,
       name: p.name,
       isHost: p.isHost,
       connected: p.connected,
-      score: room.scores.get(p.id) ?? 0,
+      score,
     });
   }
+
   return {
     code: room.code,
+    gameId: room.gameId,
+    gameMeta: game ? { ...game.meta } : null,
     phase: room.phase,
-    players,
-    hasViewedCount: room.hasViewed.size,
     paused: room.paused,
-    rajaId:
-      room.phase === 'GUESSING' || room.phase === 'RESULT' ? room.rajaId : null,
-    sipahiId:
-      room.phase === 'GUESSING' || room.phase === 'RESULT' ? room.sipahiId : null,
+    options: { ...(room.options ?? {}) },
+    players,
   };
 }

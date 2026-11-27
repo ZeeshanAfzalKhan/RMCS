@@ -2,8 +2,8 @@ import React from 'react';
 
 const MEDAL = ['🥇', '🥈', '🥉'];
 
-export default function Scoreboard({ players, deltas, roles }) {
-  const sorted = [...players].sort((a, b) => b.score - a.score);
+export default function Scoreboard({ players, deltas = null, badges = null, unitLabel = '' }) {
+  const sorted = [...players].sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
 
   return (
     <div className="card-parchment">
@@ -13,7 +13,9 @@ export default function Scoreboard({ players, deltas, roles }) {
       <ul className="space-y-3" aria-label="Scoreboard">
         {sorted.map((player, idx) => {
           const delta = deltas ? deltas[player.id] : null;
-          const role = roles ? roles[player.id] : null;
+          const badge = badges ? badges[player.id] : null;
+          const score = player.score ?? 0;
+
           return (
             <li key={player.id} className="flex items-center gap-3">
               <span className="text-xl w-7 text-center flex-shrink-0" aria-label={`Rank ${idx + 1}`}>
@@ -24,16 +26,17 @@ export default function Scoreboard({ players, deltas, roles }) {
                   <span className="font-body font-semibold text-maroon-800 truncate">
                     {player.name}
                   </span>
-                  {role && (
+                  {badge && (
                     <span className="text-xs bg-parchment-200 text-maroon-700 font-display px-2 py-0.5 rounded-full border border-parchment-300 flex-shrink-0">
-                      {role}
+                      {badge}
                     </span>
                   )}
                 </div>
               </div>
               <div className="text-right flex-shrink-0">
                 <span className="font-display font-bold text-maroon-700 text-lg">
-                  {player.score.toLocaleString()}
+                  {score.toLocaleString()}
+                  {unitLabel ? ` ${unitLabel}` : ''}
                 </span>
                 {delta != null && delta > 0 && (
                   <span className="block text-xs text-green-700 font-semibold">+{delta}</span>

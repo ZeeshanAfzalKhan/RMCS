@@ -99,6 +99,33 @@
   box-shadow: 2px 2px 8px rgba(0,0,0,0.3), inset 0 0 20px rgba(180,83,9,0.1);
 }
 
+@keyframes boxPop {
+  0% {
+    transform: scale(0.65);
+    opacity: 0.35;
+  }
+  70% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-box-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: boxPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-box-pop {
+    animation: none;
+  }
+}
+
 .chit-card-front {
   transform: rotateY(180deg);
   background: linear-gradient(135deg, #fff8f0 0%, #fdf8f0 100%);
@@ -128,4 +155,29 @@
 
 .sipahi-thinking {
   animation: sipahi-pulse 1.5s ease-in-out infinite;
+}
+
+/* Tic-Tac-Toe ink draw-in animation */
+@keyframes ink-draw {
+  from {
+    stroke-dashoffset: 160;
+    opacity: 0.4;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+.ink-stroke {
+  stroke-dasharray: 160;
+  stroke-dashoffset: 0;
+  animation: ink-draw 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ink-stroke {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
 }

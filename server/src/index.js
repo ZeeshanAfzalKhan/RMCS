@@ -32,6 +32,6 @@ io.on('connection', (socket) => {
 });
 
 httpServer.listen(PORT, () => {
-  console.log(`RMCS server running on port ${PORT}`);
+  console.log(`Game Parlour server running on port ${PORT}`);
   console.log(`Accepting connections from: ${CLIENT_ORIGIN}`);
 });

@@ -1,48 +1,53 @@
 import React, { useState } from 'react';
-import { useSocket } from '../context/SocketContext.jsx';
+import { useGame } from '../context/GameContext.jsx';
 
-export default function Lobby({ game }) {
-  const { emit } = useSocket();
-  const { state } = game;
+export default function Lobby({ onLeave }) {
+  const { state, startGame, updateRoomOptions } = useGame();
+  const { room, playerId } = state;
   const [copied, setCopied] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const myPlayer = state.players.find((p) => p.id === state.playerId);
+  if (!room) return null;
+
+  const { gameMeta, players, code } = room;
+  const optionDefs = gameMeta?.options ?? [];
+  const options = room.options ?? {};
+  const minPlayers = gameMeta?.minPlayers ?? 2;
+  const maxPlayers = gameMeta?.maxPlayers ?? 4;
+
+  const myPlayer = players.find((p) => p.id === playerId);
   const isHost = myPlayer?.isHost ?? false;
-  const playerCount = state.players.length;
+  const playerCount = players.length;
+  const canStart = playerCount >= minPlayers;
 
   async function handleStart() {
     setLoading(true);
-    const res = await emit('game:start', null);
+    await startGame();
     setLoading(false);
-    if (!res?.ok) {
-      game.addToast(res?.error || 'Could not start game.', 'error');
-    }
-  }
-
-  async function handleLeave() {
-    await emit('room:leave', null);
-    localStorage.removeItem('rmcs_roomCode');
-    game.goHome();
   }
 
   function copyCode() {
-    navigator.clipboard.writeText(state.roomCode).then(() => {
+    navigator.clipboard.writeText(code).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     });
   }
-
-  const SEAT_ICONS = ['👑', '🏛️', '🗡️', '🚔'];
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center px-4 py-12">
       <div className="w-full max-w-lg animate-fade-in">
         {/* Header */}
         <div className="text-center mb-8">
-          <h2 className="font-display text-3xl font-bold text-maroon-700">Game Lobby</h2>
-          <p className="font-body italic text-parchment-500 mt-1">
-            Waiting for all 4 players to join…
+          <div className="text-4xl mb-2" aria-hidden="true">
+            {gameMeta?.icon || '🎲'}
+          </div>
+          <h2 className="font-display text-3xl font-bold text-maroon-700">
+            {gameMeta?.name || 'Game Lobby'}
+          </h2>
+          <p className="font-body italic text-parchment-500 mt-1" aria-live="polite">
+            {canStart
+              ? 'All required players joined — ready to start!'
+              : `Waiting for players (${playerCount}/${maxPlayers})…`}
           </p>
         </div>
 
@@ -54,7 +59,7 @@ export default function Lobby({ game }) {
                 Room Code
               </p>
               <p className="font-display text-5xl font-black text-maroon-700 tracking-widest">
-                {state.roomCode}
+                {code}
               </p>
             </div>
             <button
@@ -66,7 +71,7 @@ export default function Lobby({ game }) {
             </button>
           </div>
           <p className="mt-3 text-sm font-body text-parchment-500">
-            Share this code with your friends to let them join.
+            Share this code or link with friends to let them join.
           </p>
         </div>
 
@@ -75,15 +80,15 @@ export default function Lobby({ game }) {
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-display font-bold text-maroon-700">Players</h3>
             <span className="font-display font-bold text-lg text-parchment-500">
-              {playerCount} / 4
+              {playerCount} / {maxPlayers}
             </span>
           </div>
 
           <ul className="space-y-3" aria-label="Player list">
-            {state.players.map((p, i) => (
+            {players.map((p, i) => (
               <li key={p.id} className="flex items-center gap-3">
-                <span className="text-xl w-7 text-center" aria-hidden="true">
-                  {SEAT_ICONS[i] || '👤'}
+                <span className="text-xl w-7 text-center font-display text-maroon-700" aria-hidden="true">
+                  {i + 1}.
                 </span>
                 <span className="font-body font-semibold text-maroon-800 flex-1 truncate">
                   {p.name}
@@ -93,7 +98,7 @@ export default function Lobby({ game }) {
                     HOST
                   </span>
                 )}
-                {p.id === state.playerId && (
+                {p.id === playerId && (
                   <span className="text-xs text-parchment-500 font-body italic">(you)</span>
                 )}
                 {!p.connected && (
@@ -102,8 +107,7 @@ export default function Lobby({ game }) {
               </li>
             ))}
 
-            {/* Empty slots */}
-            {Array.from({ length: Math.max(0, 4 - playerCount) }).map((_, i) => (
+            {Array.from({ length: Math.max(0, maxPlayers - playerCount) }).map((_, i) => (
               <li key={`empty-${i}`} className="flex items-center gap-3 opacity-40">
                 <span className="text-xl w-7 text-center" aria-hidden="true">👤</span>
                 <span className="font-body italic text-parchment-400">Waiting for player…</span>
@@ -112,31 +116,91 @@ export default function Lobby({ game }) {
           </ul>
         </div>
 
+        {/* Game options */}
+        {optionDefs.length > 0 && (
+          <div className="card-parchment mb-6">
+            <div className="space-y-4">
+              {optionDefs.map((opt) => {
+                if (opt.type !== 'select') return null;
+                const currentVal = options[opt.id] ?? opt.default;
+                const formatChoice = (c) =>
+                  opt.id === 'gridSize' ? `${c}×${c}` : String(c);
+
+                return (
+                  <div key={opt.id}>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="font-display font-bold text-maroon-700 text-sm">
+                        {opt.label}
+                      </span>
+                      {!isHost && (
+                        <span className="text-xs font-body italic text-parchment-500">
+                          Host selects
+                        </span>
+                      )}
+                    </div>
+                    <div
+                      role="radiogroup"
+                      aria-label={opt.label}
+                      className="grid grid-cols-4 gap-2"
+                    >
+                      {opt.choices.map((choice) => {
+                        const selected = currentVal === choice;
+                        return (
+                          <button
+                            key={choice}
+                            type="button"
+                            role="radio"
+                            aria-checked={selected}
+                            disabled={!isHost}
+                            onClick={() => updateRoomOptions({ [opt.id]: choice })}
+                            className={`py-2 px-3 rounded-lg font-display font-bold text-sm border-2 transition-all ${
+                              selected
+                                ? 'bg-maroon-700 text-parchment-100 border-gold-500 shadow-sm'
+                                : isHost
+                                ? 'bg-parchment-50 text-maroon-800 border-parchment-300 hover:bg-parchment-200 hover:border-gold-500 cursor-pointer'
+                                : 'bg-parchment-50 text-parchment-500 border-parchment-200 opacity-75 cursor-default'
+                            }`}
+                          >
+                            {formatChoice(choice)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Actions */}
         <div className="flex flex-col sm:flex-row gap-3">
           {isHost ? (
             <button
               className="btn-primary flex-1"
               onClick={handleStart}
-              disabled={playerCount < 4 || loading}
-              title={playerCount < 4 ? 'Need 4 players to start' : 'Start the game'}
-              aria-disabled={playerCount < 4}
+              disabled={!canStart || loading}
+              title={!canStart ? `Need ${minPlayers} players to start` : 'Start the game'}
+              aria-disabled={!canStart}
             >
               {loading
                 ? 'Starting…'
-                : playerCount < 4
-                ? `Waiting for players (${playerCount}/4)…`
+                : !canStart
+                ? `Waiting for players (${playerCount}/${minPlayers})…`
                 : '▶ Start Game'}
             </button>
           ) : (
-            <div className="flex-1 text-center py-3 font-body italic text-parchment-500 animate-pulse-soft">
+            <div
+              className="flex-1 text-center py-3 font-body italic text-parchment-500 animate-pulse-soft"
+              aria-live="polite"
+            >
               Waiting for host to start the game…
             </div>
           )}
 
           <button
             className="btn-secondary"
-            onClick={handleLeave}
+            onClick={onLeave}
             aria-label="Leave the lobby"
           >
             Leave

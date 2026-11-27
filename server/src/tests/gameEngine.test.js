@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { shuffleRoles, assignRoles, computeScores, applyDeltas, ROLES } from '../gameEngine.js';
+import { shuffleRoles, assignRoles, computeScores, applyDeltas, ROLES } from '../games/rmcs/engine.js';
 
 describe('shuffleRoles', () => {
   it('returns exactly 4 roles', () => {
