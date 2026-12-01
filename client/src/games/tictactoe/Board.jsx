@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import RoomHeader from '../../components/RoomHeader.jsx';
 import Scoreboard from '../../components/Scoreboard.jsx';
 import ResultModal from '../../components/ResultModal.jsx';
+import BotBadge, { BotThinking } from '../../components/BotBadge.jsx';
 
 function InkMark({ symbol, isWinning }) {
   if (symbol === 'X') {
@@ -67,6 +68,7 @@ export default function TicTacToeBoard({ view, me, send, room }) {
   const isHost = me?.isHost ?? false;
   const isMyTurn = view.phase === 'PLAYING' && view.turnPlayerId === me?.id && !room.paused;
   const opponent = room.players.find((p) => p.id !== me?.id);
+  const turnPlayer = room.players.find((p) => p.id === view.turnPlayerId);
   const winSet = new Set(view.winLine || []);
 
   let statusText = '';
@@ -75,6 +77,8 @@ export default function TicTacToeBoard({ view, me, send, room }) {
   } else if (view.phase === 'PLAYING') {
     statusText = isMyTurn
       ? `Your turn (${view.mySymbol})`
+      : turnPlayer?.isBot
+      ? <BotThinking name={turnPlayer.name} />
       : `${opponent?.name || 'Opponent'}'s turn…`;
   } else if (view.abortedReason) {
     statusText = view.abortedReason;
@@ -147,6 +151,7 @@ export default function TicTacToeBoard({ view, me, send, room }) {
                   <p className="font-body font-bold text-maroon-800 text-sm truncate">
                     {p.name} {isMe && <span className="text-xs font-normal text-parchment-500">(you)</span>}
                   </p>
+                  {p.isBot && <BotBadge difficulty={p.difficulty} className="mt-0.5" />}
                   <p className="font-display text-xs text-parchment-500">
                     {view.scores?.[p.id] ?? 0} {(view.scores?.[p.id] ?? 0) === 1 ? 'win' : 'wins'}
                   </p>

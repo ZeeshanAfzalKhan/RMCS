@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { io } from 'socket.io-client';
 
-const SERVER_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:3001';
+const SERVER_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:3000';
+const ACK_TIMEOUT_MS = 10_000;
 
 const SocketContext = createContext(null);
 
@@ -12,8 +13,11 @@ export function SocketProvider({ children }) {
   useEffect(() => {
     const s = io(SERVER_URL, {
       autoConnect: true,
-      reconnectionAttempts: 10,
+      // Keep retrying forever (backoff capped at 5s) so clients come back after a
+      // server restart of any length; rooms are restored from disk.
+      reconnectionAttempts: Infinity,
       reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
     });
 
     s.on('connect', () => setConnected(true));
@@ -29,8 +33,16 @@ export function SocketProvider({ children }) {
   const emit = useCallback(
     (event, data) => {
       return new Promise((resolve) => {
-        if (!socket) return resolve({ ok: false, error: 'Not connected' });
-        socket.emit(event, data, resolve);
+        // Don't let socket.io buffer requests while offline: they would be replayed
+        // on reconnect *before* we re-claim our seat with room:rejoin.
+        if (!socket?.connected) {
+          return resolve({ ok: false, error: 'Not connected to server — reconnecting…' });
+        }
+        // A timeout makes socket.io invoke the ack with an error if the connection
+        // drops; a plain ack is silently discarded, leaving callers awaiting forever.
+        socket.timeout(ACK_TIMEOUT_MS).emit(event, data, (err, res) => {
+          resolve(err ? { ok: false, error: 'Server did not respond. Please try again.' } : res);
+        });
       });
     },
     [socket]

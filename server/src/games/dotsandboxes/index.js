@@ -9,6 +9,7 @@ import {
   getStartingPlayerIndex,
   computeWinners,
 } from './engine.js';
+export { botAction } from './bot.js';
 
 export const meta = {
   id: 'dotsandboxes',
@@ -17,6 +18,7 @@ export const meta = {
   icon: '🔲',
   minPlayers: 2,
   maxPlayers: 4,
+  bots: { supported: true, difficulties: ['easy', 'medium', 'hard'], default: 'medium' },
   options: [
     {
       id: 'gridSize',
@@ -26,11 +28,6 @@ export const meta = {
       choices: ALLOWED_GRID_SIZES,
     },
   ],
-};
-
-export const rematchPolicy = {
-  type: 'host',
-  label: 'Next Round',
 };
 
 /**

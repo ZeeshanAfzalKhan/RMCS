@@ -11,28 +11,20 @@ export function generateRoomCode() {
 }
 
 /**
- * Escape HTML special characters to prevent XSS.
- */
-export function escapeHtml(str) {
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-/**
- * Validate and sanitize a player name.
+ * Validate and normalize a player name.
+ * Names are stored as plain text — the React client escapes on render, so
+ * HTML-escaping here would double-escape (e.g. "A&B" shown as "A&amp;B").
+ * Control characters are stripped so names can't break layout or logs.
  * Returns { ok: true, name } or { ok: false, message }
  */
 export function validateName(raw) {
   if (typeof raw !== 'string') return { ok: false, message: 'Name must be a string.' };
-  const trimmed = raw.trim();
+  // eslint-disable-next-line no-control-regex
+  const trimmed = raw.replace(/[\u0000-\u001F\u007F]/g, '').trim();
   if (trimmed.length < 1 || trimmed.length > 16) {
     return { ok: false, message: 'Name must be 1-16 characters.' };
   }
-  return { ok: true, name: escapeHtml(trimmed) };
+  return { ok: true, name: trimmed };
 }
 
 /**

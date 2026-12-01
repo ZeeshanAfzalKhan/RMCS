@@ -22,6 +22,25 @@ function validatePlugin(game) {
   if (typeof game.viewFor !== 'function') {
     throw new Error(`Game plugin ${game.meta.id} missing viewFor()`);
   }
+  validateBots(game);
+}
+
+/** Optional bot support: `botAction` and `meta.bots` must come together and be valid. */
+export function validateBots(game) {
+  const hasHook = typeof game.botAction === 'function';
+  const bots = game.meta.bots;
+  if (!hasHook && !bots) return;
+  if (hasHook !== !!bots?.supported) {
+    throw new Error(`Game plugin ${game.meta.id}: botAction() and meta.bots.supported must be set together`);
+  }
+  if (
+    !Array.isArray(bots.difficulties) ||
+    bots.difficulties.length === 0 ||
+    !bots.difficulties.every((d) => typeof d === 'string') ||
+    !bots.difficulties.includes(bots.default)
+  ) {
+    throw new Error(`Game plugin ${game.meta.id}: meta.bots needs difficulties[] including default`);
+  }
 }
 
 for (const game of GAMES) {

@@ -1,11 +1,34 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useGame } from '../context/GameContext.jsx';
+import BotBadge from './BotBadge.jsx';
+
+/** Announce bots joining/leaving for screen readers. */
+function useBotAnnouncement(players) {
+  const [message, setMessage] = useState('');
+  const prev = useRef(null);
+  useEffect(() => {
+    const bots = new Map((players ?? []).filter((p) => p.isBot).map((p) => [p.id, p.name]));
+    if (prev.current) {
+      for (const [id, name] of bots) {
+        if (!prev.current.has(id)) setMessage(`${name} joined the room.`);
+      }
+      for (const [id, name] of prev.current) {
+        if (!bots.has(id)) setMessage(`${name} left the room.`);
+      }
+    }
+    prev.current = bots;
+  }, [players]);
+  return message;
+}
 
 export default function Lobby({ onLeave }) {
-  const { state, startGame, updateRoomOptions } = useGame();
+  const { state, startGame, updateRoomOptions, addBot, removeBot } = useGame();
   const { room, playerId } = state;
   const [copied, setCopied] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [botDifficulty, setBotDifficulty] = useState(null);
+  const [botBusy, setBotBusy] = useState(false);
+  const botAnnouncement = useBotAnnouncement(room?.players);
 
   if (!room) return null;
 
@@ -19,6 +42,15 @@ export default function Lobby({ onLeave }) {
   const isHost = myPlayer?.isHost ?? false;
   const playerCount = players.length;
   const canStart = playerCount >= minPlayers;
+  const botConfig = gameMeta?.bots?.supported ? gameMeta.bots : null;
+  const selectedDifficulty = botDifficulty ?? botConfig?.default;
+  const isFull = playerCount >= maxPlayers;
+
+  async function handleAddBot() {
+    setBotBusy(true);
+    await addBot(selectedDifficulty);
+    setBotBusy(false);
+  }
 
   async function handleStart() {
     setLoading(true);
@@ -93,6 +125,7 @@ export default function Lobby({ onLeave }) {
                 <span className="font-body font-semibold text-maroon-800 flex-1 truncate">
                   {p.name}
                 </span>
+                {p.isBot && <BotBadge difficulty={p.difficulty} />}
                 {p.isHost && (
                   <span className="bg-gold-400 text-maroon-900 text-xs font-display font-bold px-2 py-0.5 rounded-full">
                     HOST
@@ -104,6 +137,17 @@ export default function Lobby({ onLeave }) {
                 {!p.connected && (
                   <span className="text-xs text-red-600 font-display font-semibold">offline</span>
                 )}
+                {p.isBot && isHost && (
+                  <button
+                    type="button"
+                    onClick={() => removeBot(p.id)}
+                    className="text-xs font-display font-bold text-maroon-700 border border-parchment-300 rounded-full w-6 h-6 flex items-center justify-center hover:bg-parchment-200"
+                    aria-label={`Remove ${p.name}`}
+                    title="Remove bot"
+                  >
+                    ✕
+                  </button>
+                )}
               </li>
             ))}
 
@@ -114,6 +158,40 @@ export default function Lobby({ onLeave }) {
               </li>
             ))}
           </ul>
+
+          <p className="sr-only" aria-live="polite" role="status">
+            {botAnnouncement}
+          </p>
+
+          {botConfig && isHost && (
+            <div className="mt-4 pt-4 border-t border-parchment-300 flex items-center gap-2 flex-wrap">
+              <label htmlFor="bot-difficulty" className="font-display font-bold text-maroon-700 text-sm">
+                Bot difficulty
+              </label>
+              <select
+                id="bot-difficulty"
+                value={selectedDifficulty}
+                onChange={(e) => setBotDifficulty(e.target.value)}
+                className="bg-parchment-50 border-2 border-parchment-300 rounded-lg px-2 py-1 font-display text-sm text-maroon-800"
+              >
+                {botConfig.difficulties.map((d) => (
+                  <option key={d} value={d}>
+                    {d[0].toUpperCase() + d.slice(1)}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="btn-secondary text-sm ml-auto"
+                onClick={handleAddBot}
+                disabled={isFull || botBusy}
+                aria-label={`Add a ${selectedDifficulty} computer player`}
+                title={isFull ? 'Room is full' : 'Add a computer player'}
+              >
+                🤖 Add Bot
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Game options */}

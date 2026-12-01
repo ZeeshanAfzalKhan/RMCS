@@ -3,3 +3,10 @@ node_modules/
 dist/
 .DS_Store
 *.log
+
+# Salesforce CLI local metadata (not part of this app)
+.sf/
+.sfdx/
+
+# Server room snapshots
+server/data/

@@ -1,5 +1,9 @@
+import fs from 'fs';
+import path from 'path';
 import { generateRoomCode } from './utils.js';
+import { v4 as uuidv4 } from 'uuid';
 import { getGame } from './games/index.js';
+import { cancelBotTurn } from './botRunner.js';
 
 /** @type {Map<string, Room>} */
 const rooms = new Map();
@@ -19,8 +23,13 @@ function makeRoom(code, gameId, game) {
     players: new Map(),
     phase: 'LOBBY', // 'LOBBY' | 'PLAYING'
     gameState: null,
+    // Last game state kept when a round is cancelled back to the lobby, so the
+    // next `game:start` can carry cumulative scores over via init(previousState).
+    previousState: null,
     paused: false,
     options: defaultOptionsForGame(game),
+    botTimer: null, // runtime-only (see botRunner.js)
+    botTimerFor: null,
   };
 }
 
@@ -105,7 +114,7 @@ export function removePlayer(room, playerId) {
 export function promoteNewHost(room, excludePlayerId) {
   let newHost = null;
   for (const p of room.players.values()) {
-    if (p.id === excludePlayerId) continue;
+    if (p.id === excludePlayerId || p.isBot) continue;
     if (!newHost || p.joinedAt < newHost.joinedAt) newHost = p;
   }
   if (newHost) {
@@ -113,6 +122,60 @@ export function promoteNewHost(room, excludePlayerId) {
     newHost.isHost = true;
   }
   return newHost;
+}
+
+/** True if at least one human (non-bot) player is seated. */
+export function hasHuman(room) {
+  for (const p of room.players.values()) if (!p.isBot) return true;
+  return false;
+}
+
+// ─── Bots ─────────────────────────────────────────────────────────
+
+const BOT_NAMES = ['Ruby', 'Jade', 'Onyx', 'Opal', 'Amber', 'Pearl', 'Topaz', 'Coral'];
+
+/** Valid bot config for a game, or null if the game has no bot support. */
+export function getBotConfig(game) {
+  if (typeof game?.botAction !== 'function' || !game?.meta?.bots?.supported) return null;
+  return game.meta.bots;
+}
+
+/** Host-only, lobby-only. Returns { ok, error?, bot? }. */
+export function addBot(room, requesterId, difficulty, game = getGame(room?.gameId)) {
+  if (!room) return { ok: false, error: 'Room not found.' };
+  if (!room.players.get(requesterId)?.isHost) return { ok: false, error: 'Only the host can add bots.' };
+  if (room.phase !== 'LOBBY') return { ok: false, error: 'Bots can only be added in the lobby.' };
+  const cfg = getBotConfig(game);
+  if (!cfg) return { ok: false, error: 'This game does not support bots.' };
+  const level = difficulty ?? cfg.default;
+  if (!cfg.difficulties.includes(level)) return { ok: false, error: 'Invalid bot difficulty.' };
+  if (room.players.size >= (game.meta.maxPlayers ?? 4)) return { ok: false, error: 'Room is full.' };
+
+  const taken = new Set([...room.players.values()].map((p) => p.name));
+  const base = BOT_NAMES.find((n) => !taken.has(`Bot ${n} 🤖`)) ?? `${room.players.size + 1}`;
+  const bot = {
+    id: `bot-${uuidv4()}`,
+    socketId: null,
+    name: `Bot ${base} 🤖`,
+    isHost: false,
+    isBot: true,
+    difficulty: level,
+    joinedAt: Date.now(),
+    connected: true,
+    disconnectTimer: null,
+  };
+  room.players.set(bot.id, bot);
+  return { ok: true, bot };
+}
+
+/** Host-only, lobby-only. Returns { ok, error? }. */
+export function removeBot(room, requesterId, botId) {
+  if (!room) return { ok: false, error: 'Room not found.' };
+  if (!room.players.get(requesterId)?.isHost) return { ok: false, error: 'Only the host can remove bots.' };
+  if (room.phase !== 'LOBBY') return { ok: false, error: 'Bots can only be removed in the lobby.' };
+  if (!room.players.get(botId)?.isBot) return { ok: false, error: 'Bot not found.' };
+  room.players.delete(botId);
+  return { ok: true };
 }
 
 /** Return ordered array of { id, name } for game plugins. */
@@ -154,9 +217,20 @@ export function updateRoomOptions(room, playerId, patch) {
   return { ok: true, options: nextOptions };
 }
 
+/** Send the room back to the lobby, keeping the last state for score carry-over. */
 export function resetRoomToLobby(room) {
+  room.previousState = room.gameState ?? room.previousState;
   room.phase = 'LOBBY';
   room.gameState = null;
+  room.paused = false;
+  cancelBotTurn(room);
+}
+
+/** Start (or restart) the game in this room, consuming any carried-over state. */
+export function startRoomGame(room, game) {
+  room.gameState = game.init(getPlayerList(room), room.previousState, room.options);
+  room.previousState = null;
+  room.phase = 'PLAYING';
   room.paused = false;
 }
 
@@ -164,13 +238,23 @@ export function getRoom(code) {
   return rooms.get(code) ?? null;
 }
 
-export function getRoomBySocketId(socketId) {
+/** All rooms this socket is registered in (normally at most one). */
+export function getRoomsBySocketId(socketId) {
+  const found = [];
+  if (!socketId) return found;
   for (const room of rooms.values()) {
     for (const p of room.players.values()) {
-      if (p.socketId === socketId) return room;
+      if (p.socketId === socketId) {
+        found.push(room);
+        break;
+      }
     }
   }
-  return null;
+  return found;
+}
+
+export function getRoomBySocketId(socketId) {
+  return getRoomsBySocketId(socketId)[0] ?? null;
 }
 
 export function getPlayerBySocketId(room, socketId) {
@@ -186,6 +270,7 @@ export function deleteRoom(code) {
       for (const p of room.players.values()) {
         if (p.disconnectTimer) clearTimeout(p.disconnectTimer);
       }
+      cancelBotTurn(room);
       break;
     }
   }
@@ -194,7 +279,7 @@ export function deleteRoom(code) {
 
 export function publicState(room) {
   const game = getGame(room.gameId);
-  const scores = room.gameState?.scores;
+  const scores = room.gameState?.scores ?? room.previousState?.scores;
 
   const players = [];
   for (const p of room.players.values()) {
@@ -207,6 +292,8 @@ export function publicState(room) {
       name: p.name,
       isHost: p.isHost,
       connected: p.connected,
+      isBot: !!p.isBot,
+      difficulty: p.isBot ? (p.difficulty ?? null) : null,
       score,
     });
   }
@@ -220,4 +307,80 @@ export function publicState(room) {
     options: { ...(room.options ?? {}) },
     players,
   };
+}
+
+// ─── Persistence ──────────────────────────────────────────────────
+// Rooms are snapshotted to a JSON file so they survive a server restart.
+// Map/Set (used by game states) are tagged so they round-trip faithfully.
+
+function replacer(_key, value) {
+  if (value instanceof Map) return { __type: 'Map', entries: [...value.entries()] };
+  if (value instanceof Set) return { __type: 'Set', values: [...value.values()] };
+  return value;
+}
+
+function reviver(_key, value) {
+  if (value && typeof value === 'object') {
+    if (value.__type === 'Map' && Array.isArray(value.entries)) return new Map(value.entries);
+    if (value.__type === 'Set' && Array.isArray(value.values)) return new Set(value.values);
+  }
+  return value;
+}
+
+/** Serialize all rooms (minus runtime-only fields such as timers). */
+export function serializeRooms() {
+  const out = [];
+  for (const room of rooms.values()) {
+    const players = new Map();
+    for (const [id, p] of room.players) {
+      const { disconnectTimer: _timer, ...rest } = p;
+      players.set(id, rest);
+    }
+    const { botTimer: _bt, botTimerFor: _btf, ...roomRest } = room;
+    out.push({ ...roomRest, players });
+  }
+  return JSON.stringify({ version: 1, rooms: out }, replacer);
+}
+
+/**
+ * Restore rooms from a serialized snapshot. Every restored player starts as
+ * disconnected (their old sockets are gone) and in-game rooms start paused;
+ * clients reconnect via `room:rejoin`. Returns the restored rooms.
+ */
+export function restoreRooms(json) {
+  const data = JSON.parse(json, reviver);
+  const restored = [];
+  for (const raw of data?.rooms ?? []) {
+    if (!raw?.code || !getGame(raw.gameId) || !(raw.players instanceof Map)) continue;
+    for (const p of raw.players.values()) {
+      p.socketId = null;
+      p.connected = !!p.isBot; // bots have no socket and never disconnect
+      p.disconnectTimer = null;
+    }
+    if (![...raw.players.values()].some((p) => !p.isBot)) continue;
+    const room = { ...makeRoom(raw.code, raw.gameId, getGame(raw.gameId)), ...raw };
+    room.paused = room.phase !== 'LOBBY';
+    rooms.set(room.code, room);
+    restored.push(room);
+  }
+  return restored;
+}
+
+/** Atomically write the snapshot to `filePath` (write temp file, then rename). */
+export function saveRoomsToFile(filePath, json = serializeRooms()) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const tmp = `${filePath}.tmp`;
+  fs.writeFileSync(tmp, json);
+  fs.renameSync(tmp, filePath);
+}
+
+/** Load rooms from `filePath` if it exists. Returns restored rooms ([] on missing/corrupt file). */
+export function loadRoomsFromFile(filePath) {
+  if (!fs.existsSync(filePath)) return [];
+  try {
+    return restoreRooms(fs.readFileSync(filePath, 'utf8'));
+  } catch (err) {
+    console.error(`[persist] Could not restore rooms from ${filePath}:`, err.message);
+    return [];
+  }
 }

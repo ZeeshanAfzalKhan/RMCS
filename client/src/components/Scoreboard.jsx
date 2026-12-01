@@ -1,4 +1,5 @@
 import React from 'react';
+import BotBadge from './BotBadge.jsx';
 
 const MEDAL = ['🥇', '🥈', '🥉'];
 
@@ -26,6 +27,7 @@ export default function Scoreboard({ players, deltas = null, badges = null, unit
                   <span className="font-body font-semibold text-maroon-800 truncate">
                     {player.name}
                   </span>
+                  {player.isBot && <BotBadge />}
                   {badge && (
                     <span className="text-xs bg-parchment-200 text-maroon-700 font-display px-2 py-0.5 rounded-full border border-parchment-300 flex-shrink-0">
                       {badge}

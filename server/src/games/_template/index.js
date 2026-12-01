@@ -14,11 +14,9 @@ export const meta = {
   icon: '🎮',
   minPlayers: 2,
   maxPlayers: 4,
-};
-
-export const rematchPolicy = {
-  type: 'host',
-  label: 'Next Round',
+  // Optional computer opponents. Set together with `botAction` below (the
+  // registry rejects one without the other). Omit both to hide bots in the lobby.
+  // bots: { supported: true, difficulties: ['easy', 'medium', 'hard'], default: 'medium' },
 };
 
 /**
@@ -97,3 +95,20 @@ export function onPlayerLeft(_state, _playerId) {
     messageSuffix: 'left the game. Round cancelled. Returning to lobby.',
   };
 }
+
+/**
+ * Optional: choose a move for a bot seat. Runs only on the server, after a
+ * 600–1200ms delay, whenever the current actor is a bot. The returned action
+ * goes through `handleAction` exactly like a human's, so it must be legal.
+ * Bots see only `viewFor(state, botId)`; use `rng()` (not Math.random) so
+ * tests can pass a seeded generator.
+ *
+ * @param {object} view - viewFor(state, botId)
+ * @param {string} botId
+ * @param {string} difficulty - one of meta.bots.difficulties
+ * @param {() => number} rng - returns [0, 1)
+ * @returns {{ type: string, payload?: object } | null}
+ */
+// export function botAction(view, botId, difficulty, rng) {
+//   return { type: 'move', payload: {} };
+// }

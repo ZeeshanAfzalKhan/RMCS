@@ -1,4 +1,5 @@
 import { checkWinner, isBoardFull } from './engine.js';
+export { botAction } from './bot.js';
 
 export const meta = {
   id: 'tictactoe',
@@ -7,11 +8,7 @@ export const meta = {
   icon: '⭕',
   minPlayers: 2,
   maxPlayers: 2,
-};
-
-export const rematchPolicy = {
-  type: 'host',
-  label: 'Rematch',
+  bots: { supported: true, difficulties: ['easy', 'medium', 'hard'], default: 'medium' },
 };
 
 /**

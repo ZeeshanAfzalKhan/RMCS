@@ -134,6 +134,24 @@ export function GameProvider({ children }) {
     return () => unsubs.forEach((u) => u && u());
   }, [on]);
 
+  // After a reconnect (network blip or server restart) the server sees a new
+  // socket, so re-claim our seat. Otherwise we'd be dropped after the grace period.
+  const roomCodeRef = useRef(null);
+  roomCodeRef.current = state.room?.code ?? null;
+
+  useEffect(() => {
+    return on('connect', async () => {
+      const code = roomCodeRef.current;
+      const playerId = getStoredPlayerId();
+      if (!code || !playerId) return;
+      const res = await emit('room:rejoin', { roomCode: code, playerId });
+      if (!res?.ok) {
+        // RoomPage will retry once, then toast and send the user home.
+        dispatch({ type: 'LEAVE_ROOM' });
+      }
+    });
+  }, [on, emit]);
+
   const createRoom = useCallback(
     async ({ name, gameId }) => {
       const playerId = getOrCreatePlayerId();
@@ -208,6 +226,24 @@ export function GameProvider({ children }) {
     [emit, addToast]
   );
 
+  const addBot = useCallback(
+    async (difficulty) => {
+      const res = await emit('room:addBot', { difficulty });
+      if (!res?.ok) addToast(res?.error || 'Could not add bot.', 'error');
+      return res;
+    },
+    [emit, addToast]
+  );
+
+  const removeBot = useCallback(
+    async (botId) => {
+      const res = await emit('room:removeBot', { botId });
+      if (!res?.ok) addToast(res?.error || 'Could not remove bot.', 'error');
+      return res;
+    },
+    [emit, addToast]
+  );
+
   const leaveRoom = useCallback(async () => {
     await emit('room:leave', null);
     sessionStorage.removeItem(ROOM_CODE_KEY);
@@ -230,6 +266,8 @@ export function GameProvider({ children }) {
         sendAction,
         nextRound,
         updateRoomOptions,
+        addBot,
+        removeBot,
         leaveRoom,
         addToast,
         removeToast,

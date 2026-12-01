@@ -20,13 +20,10 @@ export default function GameLandingPage() {
     if (!game) {
       addToast(`Game "${gameId}" was not found.`, 'error');
       navigate('/', { replace: true });
-    } else if (game.comingSoon) {
-      addToast(`${game.name} is coming soon!`, 'info');
-      navigate('/', { replace: true });
     }
   }, [game, gameId, addToast, navigate]);
 
-  if (!game || game.comingSoon) return null;
+  if (!game) return null;
 
   async function handleCreate(e) {
     e.preventDefault();

@@ -64,4 +64,32 @@ describe('Game Registry Contract', () => {
     assert.equal(view.roundResult, null);
     assert.ok(['Raja', 'Mantri', 'Sipahi', 'Chor'].includes(view.myRole));
   });
+
+  it('bot-enabled games declare valid meta.bots and their bot move is accepted', () => {
+    for (const meta of listGames()) {
+      const game = getGame(meta.id);
+      if (typeof game.botAction !== 'function') {
+        assert.equal(meta.bots, undefined, `${meta.id} declares bots without botAction`);
+        continue;
+      }
+      assert.equal(meta.bots.supported, true);
+      assert.ok(Array.isArray(meta.bots.difficulties) && meta.bots.difficulties.length > 0);
+      assert.ok(meta.bots.difficulties.includes(meta.bots.default));
+
+      const players = Array.from({ length: meta.minPlayers }, (_, i) => ({ id: `p${i + 1}` }));
+      for (const difficulty of meta.bots.difficulties) {
+        const state = game.init(players);
+        const actor = state.turnPlayerId ?? state.playerOrder[state.turnIndex];
+        const action = game.botAction(game.viewFor(state, actor), actor, difficulty, Math.random);
+        const res = game.handleAction(state, actor, action);
+        assert.equal(res.error, undefined, `${meta.id}/${difficulty}: ${res.error}`);
+      }
+    }
+  });
+
+  it('RMCS has no bot option', () => {
+    const rmcs = getGame('rmcs');
+    assert.equal(rmcs.botAction, undefined);
+    assert.equal(rmcs.meta.bots, undefined);
+  });
 });

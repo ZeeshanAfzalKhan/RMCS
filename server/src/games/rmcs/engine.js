@@ -78,17 +78,3 @@ export function applyDeltas(scores, deltas) {
   }
   return next;
 }
-
-/**
- * Phase transition helper.
- */
-export function nextPhase(current) {
-  const transitions = {
-    LOBBY: 'DEALING',
-    DEALING: 'VIEWING',
-    VIEWING: 'GUESSING',
-    GUESSING: 'RESULT',
-    RESULT: 'DEALING',
-  };
-  return transitions[current] ?? current;
-}

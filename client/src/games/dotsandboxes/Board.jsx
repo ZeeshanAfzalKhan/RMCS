@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import RoomHeader from '../../components/RoomHeader.jsx';
 import Scoreboard from '../../components/Scoreboard.jsx';
 import ResultModal from '../../components/ResultModal.jsx';
+import BotBadge, { BotThinking } from '../../components/BotBadge.jsx';
 
 const PLAYER_PALETTE = [
   {
@@ -84,6 +85,8 @@ export default function DotsAndBoxesBoard({ view, me, send, room }) {
   } else if (isPlaying) {
     statusText = isMyTurn
       ? 'Your turn — draw an edge'
+      : room.players.find((p) => p.id === view.turnPlayerId)?.isBot
+      ? <BotThinking name={currentTurnPlayer?.name || 'Bot'} />
       : `${currentTurnPlayer?.name || 'Player'}'s turn…`;
   } else if (view.abortedReason) {
     statusText = view.abortedReason;
@@ -190,6 +193,7 @@ export default function DotsAndBoxesBoard({ view, me, send, room }) {
                     {p.name}
                     {isMe && <span className="text-xs font-normal text-parchment-500"> (you)</span>}
                   </p>
+                  {p.isBot && <BotBadge difficulty={p.difficulty} className="mt-0.5" />}
                   <p className="font-display text-xs text-parchment-500">
                     {boxes} {boxes === 1 ? 'box' : 'boxes'}
                   </p>
@@ -457,6 +461,7 @@ export default function DotsAndBoxesBoard({ view, me, send, room }) {
                 >
                   <span>{info?.letter}</span>
                   <span className="truncate max-w-[90px]">{p.name}:</span>
+                  {p.isBot && <span aria-label="Computer player">BOT</span>}
                   <span>{count}</span>
                 </span>
               );

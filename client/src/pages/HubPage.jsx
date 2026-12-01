@@ -40,23 +40,13 @@ export default function HubPage() {
           className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
         >
           {games.map((game) => {
-            const isSoon = Boolean(game.comingSoon);
             return (
               <button
                 key={game.id}
                 type="button"
-                disabled={isSoon}
-                onClick={() => !isSoon && navigate(`/game/${game.id}`)}
-                aria-label={
-                  isSoon
-                    ? `${game.name} — Coming soon`
-                    : `Play ${game.name}, ${game.playerCountLabel}`
-                }
-                className={`card-parchment text-left flex flex-col justify-between transition-all duration-200 group ${
-                  isSoon
-                    ? 'opacity-70 cursor-not-allowed'
-                    : 'hover:-translate-y-1 hover:shadow-xl hover:border-gold-500 focus-visible:-translate-y-1 cursor-pointer'
-                }`}
+                onClick={() => navigate(`/game/${game.id}`)}
+                aria-label={`Play ${game.name}, ${game.playerCountLabel}`}
+                className="card-parchment text-left flex flex-col justify-between transition-all duration-200 group hover:-translate-y-1 hover:shadow-xl hover:border-gold-500 focus-visible:-translate-y-1 cursor-pointer"
               >
                 <div>
                   <div className="flex items-start justify-between gap-3 mb-4">
@@ -66,14 +56,8 @@ export default function HubPage() {
                     >
                       {game.icon}
                     </span>
-                    <span
-                      className={`text-xs font-display font-bold px-2.5 py-1 rounded-full border ${
-                        isSoon
-                          ? 'bg-parchment-200 text-parchment-500 border-parchment-300'
-                          : 'bg-gold-400 bg-opacity-25 text-maroon-800 border-gold-500'
-                      }`}
-                    >
-                      {isSoon ? 'Coming Soon' : game.playerCountLabel}
+                    <span className="text-xs font-display font-bold px-2.5 py-1 rounded-full border bg-gold-400 bg-opacity-25 text-maroon-800 border-gold-500">
+                      {game.playerCountLabel}
                     </span>
                   </div>
 
@@ -87,16 +71,14 @@ export default function HubPage() {
 
                 <div className="mt-6 pt-4 border-t border-parchment-300 border-dashed flex items-center justify-between">
                   <span className="font-display text-xs font-bold uppercase tracking-wider text-maroon-700">
-                    {isSoon ? 'In Development' : 'Enter Parlour'}
+                    Enter Parlour
                   </span>
-                  {!isSoon && (
-                    <span
-                      className="font-display text-maroon-700 transition-transform duration-200 group-hover:translate-x-1"
-                      aria-hidden="true"
-                    >
-                      →
-                    </span>
-                  )}
+                  <span
+                    className="font-display text-maroon-700 transition-transform duration-200 group-hover:translate-x-1"
+                    aria-hidden="true"
+                  >
+                    →
+                  </span>
                 </div>
               </button>
             );

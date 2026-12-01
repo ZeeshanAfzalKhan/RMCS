@@ -9,11 +9,6 @@ export const meta = {
   maxPlayers: 4,
 };
 
-export const rematchPolicy = {
-  type: 'host',
-  label: 'Next Round',
-};
-
 /**
  * Initialize a new RMCS round state.
  * Preserves cumulative scores from previousState if provided.
