@@ -119,7 +119,10 @@ export function GameProvider({ children }) {
       }),
       on('player:reconnected', (payload) => {
         dispatch({ type: 'PLAYER_RECONNECTED', payload });
-        addToastRef.current(`${payload.name} reconnected!`, 'success');
+        // Only announce other people; your own rejoin needs no toast.
+        if (payload.playerId !== getStoredPlayerId()) {
+          addToastRef.current(`${payload.name} is back.`, 'success');
+        }
       }),
       on('host:changed', (payload) => {
         dispatch({ type: 'HOST_CHANGED', payload });

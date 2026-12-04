@@ -1,12 +1,17 @@
 import React, { useEffect, useRef } from 'react';
 
-const TYPE_STYLES = {
-  info: 'bg-blue-700 text-white border-blue-500',
-  success: 'bg-green-700 text-white border-green-500',
-  warning: 'bg-amber-600 text-white border-amber-400',
-  error: 'bg-red-700 text-white border-red-500',
+const TONE = {
+  info: 'border-peacock/50 text-ink',
+  success: 'border-success/60 text-ink',
+  warning: 'border-warn/60 text-ink',
+  error: 'border-danger/60 text-ink',
 };
-const TYPE_ICONS = { info: 'ℹ️', success: '✅', warning: '⚠️', error: '❌' };
+const DOT = {
+  info: 'bg-peacock',
+  success: 'bg-success',
+  warning: 'bg-warn',
+  error: 'bg-danger',
+};
 
 function ToastItem({ toast, onRemove }) {
   const timer = useRef(null);
@@ -16,19 +21,17 @@ function ToastItem({ toast, onRemove }) {
     return () => clearTimeout(timer.current);
   }, [toast.id, onRemove]);
 
+  const type = TONE[toast.type] ? toast.type : 'info';
   return (
     <div
-      className={`toast-enter flex items-center gap-3 px-4 py-3 rounded-lg border shadow-lg max-w-xs sm:max-w-sm ${TYPE_STYLES[toast.type] || TYPE_STYLES.info}`}
-      role="alert"
-      aria-live="assertive"
+      className={`pointer-events-auto animate-pop-in flex items-center gap-3 w-full rounded-tile border-l-4 border bg-surface shadow-lift pl-3 pr-1 py-1.5 ${TONE[type]}`}
+      role={type === 'error' ? 'alert' : 'status'}
     >
-      <span className="flex-shrink-0" aria-hidden="true">
-        {TYPE_ICONS[toast.type] || 'ℹ️'}
-      </span>
-      <p className="font-body text-sm flex-1">{toast.message}</p>
+      <span className={`w-2 h-2 rounded-full flex-shrink-0 ${DOT[type]}`} aria-hidden="true" />
+      <p className="text-sm flex-1 py-1">{toast.message}</p>
       <button
         onClick={() => onRemove(toast.id)}
-        className="flex-shrink-0 opacity-70 hover:opacity-100 text-lg leading-none focus:outline-none"
+        className="flex-shrink-0 w-9 h-9 rounded-md text-muted hover:text-ink hover:bg-surface-2"
         aria-label="Dismiss notification"
       >
         ✕
@@ -37,16 +40,7 @@ function ToastItem({ toast, onRemove }) {
   );
 }
 
+/** Toasts render inside the app's top notification stack. */
 export default function Toast({ toasts, onRemove }) {
-  if (!toasts.length) return null;
-  return (
-    <div
-      className="fixed bottom-4 right-4 z-50 flex flex-col-reverse gap-2"
-      aria-label="Notifications"
-    >
-      {toasts.map((t) => (
-        <ToastItem key={t.id} toast={t} onRemove={onRemove} />
-      ))}
-    </div>
-  );
+  return toasts.map((t) => <ToastItem key={t.id} toast={t} onRemove={onRemove} />);
 }

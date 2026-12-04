@@ -39,10 +39,10 @@ export default function RoomPage() {
 
   if (!inThisRoom) {
     return (
-      <div className="min-h-screen flex items-center justify-center px-4">
-        <div className="card-parchment text-center max-w-sm w-full">
-          <p className="font-display font-bold text-maroon-700 text-lg animate-pulse-soft">
-            Entering room #{normalizedCode}…
+      <div className="min-h-[100dvh] flex items-center justify-center px-safe">
+        <div className="panel p-6 text-center max-w-sm w-full">
+          <p className="font-display font-bold text-lg animate-pulse-soft">
+            Entering room {normalizedCode}…
           </p>
         </div>
       </div>
@@ -58,13 +58,13 @@ export default function RoomPage() {
   const clientGame = getClientGame(room.gameId);
   if (!clientGame?.Board) {
     return (
-      <div className="min-h-screen flex items-center justify-center px-4">
-        <div className="card-parchment text-center max-w-sm w-full">
-          <p className="font-display text-red-700 font-bold mb-4">
-            Unsupported game: {room.gameId}
+      <div className="min-h-[100dvh] flex items-center justify-center px-safe">
+        <div className="panel p-6 text-center max-w-sm w-full">
+          <p className="font-bold text-danger mb-4">
+            This app can't show "{room.gameId}" games yet.
           </p>
           <button className="btn-secondary" onClick={handleLeave}>
-            Back to Hub
+            Back to all games
           </button>
         </div>
       </div>
@@ -77,8 +77,8 @@ export default function RoomPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center">
-          <p className="font-display text-maroon-700 animate-pulse-soft">Loading board…</p>
+        <div className="min-h-[100dvh] flex items-center justify-center">
+          <p className="font-display font-bold animate-pulse-soft">Setting up the table…</p>
         </div>
       }
     >

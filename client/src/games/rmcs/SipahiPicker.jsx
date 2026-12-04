@@ -1,27 +1,20 @@
 import React from 'react';
 
+/** Compact accusation row for the Sipahi; sits under their chit. */
 export default function SipahiPicker({ hiddenPlayers, onGuess, loading }) {
   return (
-    <div className="card-parchment text-center animate-bounce-in">
-      <div className="text-5xl mb-3" aria-hidden="true">🚔</div>
-      <h3 className="font-display font-bold text-maroon-700 text-xl mb-2">
-        You are the Sipahi!
-      </h3>
-      <p className="font-body text-parchment-500 text-sm mb-6">
-        One of the players below is the Chor. Choose wisely!
-      </p>
-
-      <div className="flex gap-4 justify-center flex-wrap" role="group" aria-label="Guess who is the Chor">
+    <div className="w-full max-w-md text-center animate-pop-in">
+      <p className="font-bold text-sm sm:text-base mb-2">Who is the Chor?</p>
+      <div className="flex gap-2 justify-center flex-wrap" role="group" aria-label="Accuse a player of being the Chor">
         {hiddenPlayers.map((player) => (
           <button
             key={player.id}
-            className="btn-primary min-w-28 sipahi-thinking flex flex-col items-center gap-1 py-4"
+            className="btn-primary sipahi-thinking flex-1 min-w-[7.5rem] max-w-[12rem]"
             onClick={() => onGuess(player.id)}
             disabled={loading}
-            aria-label={`Guess ${player.name} is the Chor`}
+            aria-label={`Accuse ${player.name}`}
           >
-            <span className="text-2xl" aria-hidden="true">❓</span>
-            <span className="font-display font-bold">{player.name}</span>
+            <span className="truncate">{player.name}</span>
           </button>
         ))}
       </div>

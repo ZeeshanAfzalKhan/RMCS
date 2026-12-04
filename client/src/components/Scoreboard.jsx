@@ -1,56 +1,49 @@
 import React from 'react';
 import BotBadge from './BotBadge.jsx';
 
-const MEDAL = ['🥇', '🥈', '🥉'];
-
-export default function Scoreboard({ players, deltas = null, badges = null, unitLabel = '' }) {
+/** Ranked score list, used in result dialogs. */
+export default function Scoreboard({ players, deltas = null, badges = null, unitLabel = '', title = 'Scores' }) {
   const sorted = [...players].sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
 
   return (
-    <div className="card-parchment">
-      <h3 className="font-display font-bold text-maroon-700 text-lg mb-4 text-center">
-        📊 Scoreboard
-      </h3>
-      <ul className="space-y-3" aria-label="Scoreboard">
+    <section className="panel p-4" aria-label={title}>
+      <h3 className="font-display font-bold text-base mb-2">{title}</h3>
+      <ol className="divide-y divide-line/70">
         {sorted.map((player, idx) => {
           const delta = deltas ? deltas[player.id] : null;
           const badge = badges ? badges[player.id] : null;
           const score = player.score ?? 0;
 
           return (
-            <li key={player.id} className="flex items-center gap-3">
-              <span className="text-xl w-7 text-center flex-shrink-0" aria-label={`Rank ${idx + 1}`}>
-                {MEDAL[idx] || `${idx + 1}.`}
+            <li key={player.id} className="flex items-center gap-3 py-2">
+              <span
+                className={`w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0 ${
+                  idx === 0 && score > 0 ? 'bg-brass text-surface' : 'bg-surface-2 text-muted'
+                }`}
+                aria-label={`Rank ${idx + 1}`}
+              >
+                {idx + 1}
               </span>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-body font-semibold text-maroon-800 truncate">
-                    {player.name}
-                  </span>
-                  {player.isBot && <BotBadge />}
-                  {badge && (
-                    <span className="text-xs bg-parchment-200 text-maroon-700 font-display px-2 py-0.5 rounded-full border border-parchment-300 flex-shrink-0">
-                      {badge}
-                    </span>
-                  )}
-                </div>
+              <div className="flex-1 min-w-0 flex items-center gap-1.5 flex-wrap">
+                <span className="font-bold truncate">{player.name}</span>
+                {player.isBot && <BotBadge />}
+                {badge && <span className="chip bg-surface-2 border border-line text-ink">{badge}</span>}
               </div>
-              <div className="text-right flex-shrink-0">
-                <span className="font-display font-bold text-maroon-700 text-lg">
+              <div className="text-right flex-shrink-0 tabular-nums">
+                <span className="font-bold">
                   {score.toLocaleString()}
-                  {unitLabel ? ` ${unitLabel}` : ''}
+                  {unitLabel ? <span className="text-muted font-normal text-sm"> {unitLabel}</span> : null}
                 </span>
-                {delta != null && delta > 0 && (
-                  <span className="block text-xs text-green-700 font-semibold">+{delta}</span>
-                )}
-                {delta != null && delta === 0 && (
-                  <span className="block text-xs text-parchment-400 font-semibold">+0</span>
+                {delta != null && (
+                  <span className={`block text-xs font-bold ${delta > 0 ? 'text-success' : 'text-muted'}`}>
+                    +{delta}
+                  </span>
                 )}
               </div>
             </li>
           );
         })}
-      </ul>
-    </div>
+      </ol>
+    </section>
   );
 }

@@ -2,21 +2,110 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ─── Theme tokens (RGB channels) ─────────────────────────────────────
+   Day: aged paper, maroon lacquer, brass, peacock ink.
+   Evening: walnut table with brightened lacquer and brass. */
+:root {
+  --bg: 243 230 203;          /* #F3E6CB */
+  --bg-deep: 233 213 172;     /* #E9D5AC */
+  --surface: 251 244 228;     /* #FBF4E4 */
+  --surface-2: 240 225 192;   /* #F0E1C0 */
+  --line: 214 189 140;        /* #D6BD8C */
+  --ink: 58 18 16;            /* #3A1210 */
+  --muted: 112 82 62;         /* #70523E */
+  --lacquer: 122 30 30;       /* #7A1E1E */
+  --lacquer-deep: 92 20 20;   /* #5C1414 */
+  --on-lacquer: 251 244 228;
+  --brass: 176 125 36;        /* #B07D24 */
+  --peacock: 31 85 96;        /* #1F5560 */
+  --success: 46 106 62;
+  --danger: 165 42 42;
+  --warn: 150 92 14;
+  --shadow: 74 40 16;
+  --p1: 158 42 43;
+  --p2: 31 85 96;
+  --p3: 62 107 53;
+  --p4: 160 102 26;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: 27 18 14;
+    --bg-deep: 20 13 10;
+    --surface: 39 27 21;
+    --surface-2: 51 36 28;
+    --line: 82 62 46;
+    --ink: 242 226 194;
+    --muted: 184 160 128;
+    --lacquer: 178 66 58;
+    --lacquer-deep: 140 48 42;
+    --on-lacquer: 255 246 230;
+    --brass: 218 170 80;
+    --peacock: 98 170 180;
+    --success: 120 190 130;
+    --danger: 232 110 100;
+    --warn: 230 170 80;
+    --shadow: 0 0 0;
+    --p1: 224 114 106;
+    --p2: 109 182 194;
+    --p3: 140 192 122;
+    --p4: 226 168 80;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme='dark'] {
+  --bg: 27 18 14;
+  --bg-deep: 20 13 10;
+  --surface: 39 27 21;
+  --surface-2: 51 36 28;
+  --line: 82 62 46;
+  --ink: 242 226 194;
+  --muted: 184 160 128;
+  --lacquer: 178 66 58;
+  --lacquer-deep: 140 48 42;
+  --on-lacquer: 255 246 230;
+  --brass: 218 170 80;
+  --peacock: 98 170 180;
+  --success: 120 190 130;
+  --danger: 232 110 100;
+  --warn: 230 170 80;
+  --shadow: 0 0 0;
+  --p1: 224 114 106;
+  --p2: 109 182 194;
+  --p3: 140 192 122;
+  --p4: 226 168 80;
+  color-scheme: dark;
+}
+
 @layer base {
   html {
-    font-family: 'Playfair Display', Georgia, serif;
-    background: radial-gradient(ellipse at top, #f9edd8 0%, #f2d9b0 50%, #e8c07d 100%);
-    min-height: 100vh;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    /* Keep focused controls clear of the lobby's sticky action bar. */
+    scroll-padding-bottom: 6rem;
   }
 
   body {
-    min-height: 100vh;
+    @apply font-body text-ink antialiased;
+    min-height: 100dvh;
+    background-color: rgb(var(--bg));
+    /* Faint paper grain: two soft radial washes, no images. */
+    background-image:
+      radial-gradient(120% 80% at 50% -10%, rgb(var(--surface) / 0.9), transparent 60%),
+      radial-gradient(90% 60% at 100% 110%, rgb(var(--bg-deep) / 0.8), transparent 70%);
+    background-attachment: fixed;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
   }
 
   *:focus-visible {
-    outline: 3px solid #d97706;
+    outline: 3px solid rgb(var(--brass));
     outline-offset: 2px;
-    border-radius: 4px;
+    border-radius: 6px;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -31,34 +120,137 @@
 }
 
 @layer components {
-  .btn-primary {
-    @apply bg-maroon-700 hover:bg-maroon-800 text-parchment-100 font-display font-semibold
-           px-6 py-3 rounded-lg shadow-md transition-all duration-200
-           border-2 border-gold-600 hover:shadow-lg disabled:opacity-50
-           disabled:cursor-not-allowed active:scale-95;
+  /* Buttons: min 44px touch target. */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-tile
+           font-body font-bold text-[0.95rem] leading-none transition
+           disabled:opacity-50 disabled:cursor-not-allowed active:translate-y-px;
   }
-
+  .btn-primary {
+    @apply btn bg-lacquer text-on-lacquer shadow-lift hover:bg-lacquer-deep;
+  }
   .btn-secondary {
-    @apply bg-transparent hover:bg-parchment-200 text-maroon-700 font-display font-semibold
-           px-6 py-3 rounded-lg shadow-sm transition-all duration-200
-           border-2 border-maroon-700 disabled:opacity-50 disabled:cursor-not-allowed
-           active:scale-95;
+    @apply btn bg-surface text-ink border border-line hover:border-brass hover:bg-surface-2;
+  }
+  .btn-quiet {
+    @apply btn min-h-[36px] px-3 text-sm text-muted hover:text-ink hover:bg-surface-2;
   }
 
   .input-field {
-    @apply w-full bg-parchment-50 border-2 border-parchment-300 rounded-lg px-4 py-3
-           font-body text-maroon-800 placeholder-parchment-400
-           focus:border-gold-500 focus:ring-2 focus:ring-gold-400 focus:ring-opacity-30
-           focus:outline-none transition-all duration-200;
+    @apply w-full min-h-[48px] bg-surface border border-line rounded-tile px-4
+           font-body text-base text-ink placeholder:text-muted/70
+           focus:border-brass focus:outline-none focus:ring-2 focus:ring-brass/30 transition;
   }
 
+  /* Panels: the paper sheet everything sits on. */
+  .panel {
+    @apply bg-surface border border-line rounded-panel shadow-lift;
+  }
+  /* Kept for game plugins built on the old template. */
   .card-parchment {
-    @apply bg-parchment-100 border-2 border-parchment-300 rounded-xl shadow-lg p-6
-           relative overflow-hidden;
+    @apply panel p-5;
+  }
+
+  .label {
+    @apply block text-sm font-bold text-muted mb-1.5;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold leading-tight;
   }
 }
 
-/* Chit card 3D flip */
+@layer utilities {
+  .pt-safe { padding-top: max(0.75rem, env(safe-area-inset-top)); }
+  .pb-safe { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+  .px-safe {
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+  }
+}
+
+/* ─── Game screen frame ───────────────────────────────────────────────
+   The frame is exactly one viewport tall and never scrolls. The stage is a
+   size container, so boards can size themselves with cq units. */
+.game-shell {
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr); /* long titles truncate instead of widening the frame */
+  overflow: hidden;
+}
+
+/* Tall screens: [space][players][board][space]. The board row grows up to the
+   full width (a square board never needs more), and the leftover height is
+   split above and below, so players and board stay together in the middle. */
+.game-body {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, min(100vw - 1.5rem, 72rem)) minmax(0, 1fr);
+  gap: 0.75rem;
+  min-height: 0;
+  width: 100%;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 0.75rem max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom))
+    max(0.75rem, env(safe-area-inset-left));
+}
+
+.game-body::before,
+.game-body::after {
+  content: '';
+}
+
+/* Boards that aren't squares (RMCS table) take all the height instead. */
+.game-body.game-body--fill {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.game-body.game-body--fill::before,
+.game-body.game-body--fill::after {
+  display: none;
+}
+
+.game-rail {
+  min-height: 0;
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  align-content: start;
+}
+
+.stage {
+  container-type: size;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  place-items: center;
+}
+
+/* Largest square that fits the stage. */
+.fit-square {
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+}
+
+/* Wide screens (landscape phones, tablets, desktops): rail moves to the side. */
+@media (min-aspect-ratio: 6/5) {
+  .game-body,
+  .game-body.game-body--fill {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) clamp(13rem, 28vw, 19rem);
+  }
+  .game-body::before,
+  .game-body::after {
+    display: none;
+  }
+  .game-rail {
+    order: 2;
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+    align-content: center;
+  }
+}
+
+/* ─── RMCS chit cards ─────────────────────────────────────────────── */
 .chit-card-scene {
   perspective: 800px;
 }
@@ -75,43 +267,64 @@
   transform: rotateY(180deg);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .chit-card-inner {
-    transition: none;
-  }
-}
-
 .chit-card-face {
   position: absolute;
-  width: 100%;
-  height: 100%;
+  inset: 0;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  border-radius: 12px;
+  border-radius: 0.75rem;
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
 }
 
+/* Back: folded paper chit with a brass seal pattern. */
 .chit-card-back {
-  background: linear-gradient(135deg, #f9edd8 0%, #e8c07d 50%, #d4a04a 100%);
-  border: 2px solid #b45309;
-  box-shadow: 2px 2px 8px rgba(0,0,0,0.3), inset 0 0 20px rgba(180,83,9,0.1);
+  background:
+    repeating-linear-gradient(45deg, rgb(var(--brass) / 0.08) 0 6px, transparent 6px 12px),
+    linear-gradient(160deg, rgb(var(--surface)) 0%, rgb(var(--surface-2)) 100%);
+  border: 1.5px solid rgb(var(--brass) / 0.7);
+  box-shadow: 0 10px 24px -14px rgb(var(--shadow) / 0.8);
 }
 
+.chit-card-front {
+  transform: rotateY(180deg);
+  background: rgb(var(--surface));
+  border: 1.5px solid rgb(var(--brass));
+  box-shadow: 0 10px 24px -14px rgb(var(--shadow) / 0.8);
+}
+
+/* Chit sizes follow the stage (cq units), so 4 players fit on any screen. */
+/* Height is bounded by both the stage height and width: three small chits
+   side by side (5:7 each) must still fit the narrowest phone. */
+.chit-sm {
+  height: clamp(4.25rem, min(26cqh, 38cqw), 9.5rem);
+  aspect-ratio: 5 / 7;
+}
+.chit-lg {
+  height: clamp(6.5rem, min(46cqh, 75cqw), 17rem);
+  aspect-ratio: 5 / 7;
+}
+.chit-icon { font-size: clamp(1.25rem, 6cqh, 2.75rem); line-height: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .chit-card-inner { transition: none; }
+}
+
+.sipahi-thinking {
+  animation: sipahi-pulse 1.5s ease-in-out infinite;
+}
+@keyframes sipahi-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(var(--brass) / 0.5); }
+  50% { box-shadow: 0 0 0 8px rgb(var(--brass) / 0); }
+}
+
+/* ─── Dots & Boxes ────────────────────────────────────────────────── */
 @keyframes boxPop {
-  0% {
-    transform: scale(0.65);
-    opacity: 0.35;
-  }
-  70% {
-    transform: scale(1.06);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
+  0% { transform: scale(0.65); opacity: 0.35; }
+  70% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
 }
 
 .animate-box-pop {
@@ -120,53 +333,10 @@
   animation: boxPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .animate-box-pop {
-    animation: none;
-  }
-}
-
-.chit-card-front {
-  transform: rotateY(180deg);
-  background: linear-gradient(135deg, #fff8f0 0%, #fdf8f0 100%);
-  border: 2px solid #d97706;
-  box-shadow: 2px 2px 8px rgba(0,0,0,0.2);
-}
-
-/* Toast animation */
-@keyframes slide-in-right {
-  from { transform: translateX(120%); opacity: 0; }
-  to { transform: translateX(0); opacity: 1; }
-}
-
-@keyframes slide-out-right {
-  from { transform: translateX(0); opacity: 1; }
-  to { transform: translateX(120%); opacity: 0; }
-}
-
-.toast-enter { animation: slide-in-right 0.3s ease-out forwards; }
-.toast-exit { animation: slide-out-right 0.3s ease-in forwards; }
-
-/* Sipahi pulse */
-@keyframes sipahi-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.5); }
-  50% { box-shadow: 0 0 0 12px rgba(217, 119, 6, 0); }
-}
-
-.sipahi-thinking {
-  animation: sipahi-pulse 1.5s ease-in-out infinite;
-}
-
-/* Tic-Tac-Toe ink draw-in animation */
+/* ─── Tic-Tac-Toe ink strokes ─────────────────────────────────────── */
 @keyframes ink-draw {
-  from {
-    stroke-dashoffset: 160;
-    opacity: 0.4;
-  }
-  to {
-    stroke-dashoffset: 0;
-    opacity: 1;
-  }
+  from { stroke-dashoffset: 160; opacity: 0.4; }
+  to { stroke-dashoffset: 0; opacity: 1; }
 }
 
 .ink-stroke {
@@ -176,8 +346,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .animate-box-pop,
   .ink-stroke {
     animation: none;
-    stroke-dashoffset: 0;
   }
 }

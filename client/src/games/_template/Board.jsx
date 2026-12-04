@@ -1,52 +1,50 @@
 import React from 'react';
-import RoomHeader from '../../components/RoomHeader.jsx';
+import GameFrame from '../../components/GameFrame.jsx';
+import PlayerChip from '../../components/PlayerChip.jsx';
 import Scoreboard from '../../components/Scoreboard.jsx';
-import ResultModal from '../../components/ResultModal.jsx';
+import ResultModal, { ResultHeadline } from '../../components/ResultModal.jsx';
 
 /**
  * Template Board component.
  * Receives ONLY `{ view, me, send, room }`:
  * - `view`: sanitized output of server `viewFor(state, playerId)`
- * - `me`: current player object `{ id, name, isHost, connected, score }`
+ * - `me`: current player `{ id, name, isHost, connected, isBot, difficulty, score }`
  * - `send(type, payload)`: dispatches `game:action` to the server
  * - `room`: `{ code, gameId, gameMeta, phase, paused, players }`
+ *
+ * <GameFrame> gives you the responsive screen: top bar, status strip, a player
+ * rail (above the board on tall screens, beside it on wide ones) and a stage.
+ * Wrap a square board in `.fit-square` to make it the largest square that fits.
  */
 export default function TemplateBoard({ view, me, send, room }) {
   if (!view || !room) return null;
 
-  return (
-    <div className="min-h-screen flex flex-col">
-      <div className="flex-1 flex flex-col items-center px-4 py-6 gap-6 max-w-2xl mx-auto w-full">
-        <RoomHeader gameMeta={room.gameMeta} roomCode={room.code} />
+  const rail = room.players.map((p) => (
+    <PlayerChip key={p.id} player={p} isMe={p.id === me?.id} stat={`${p.score ?? 0} points`} />
+  ));
 
-        <div className="card-parchment w-full text-center">
-          <h2 className="font-display font-bold text-maroon-700 text-xl mb-2">
-            {room.gameMeta?.name} — Round {view.roundNumber}
-          </h2>
-          <p className="font-body text-parchment-500 mb-4">
-            Replace this with your game board UI.
-          </p>
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={() => send('example:move', { value: 1 })}
-          >
-            Send Example Action
+  return (
+    <GameFrame
+      room={room}
+      status={room.paused ? 'Paused while a player reconnects' : 'Your game status goes here'}
+      tone={room.paused ? 'paused' : 'neutral'}
+      round={view.roundNumber}
+      rail={rail}
+      overlay={
+        <ResultModal isOpen={view.phase === 'RESULT'} isHost={me?.isHost} rematchLabel="Next Round">
+          <ResultHeadline icon="🏁">Round complete</ResultHeadline>
+          <Scoreboard players={room.players} />
+        </ResultModal>
+      }
+    >
+      <div className="fit-square p-1">
+        <div className="w-full h-full panel shadow-tray flex flex-col items-center justify-center gap-4 p-4 text-center">
+          <p className="text-muted">Replace this with your game board.</p>
+          <button type="button" className="btn-primary" onClick={() => send('example:move', { value: 1 })}>
+            Send example action
           </button>
         </div>
-
-        <Scoreboard players={room.players} />
       </div>
-
-      <ResultModal
-        isOpen={view.phase === 'RESULT'}
-        isHost={me?.isHost}
-        rematchLabel="Next Round"
-      >
-        <div className="card-parchment text-center">
-          <p className="font-display font-bold text-xl text-maroon-800">Round Complete!</p>
-        </div>
-      </ResultModal>
-    </div>
+    </GameFrame>
   );
 }

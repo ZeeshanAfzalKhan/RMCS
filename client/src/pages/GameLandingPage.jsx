@@ -2,6 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { getClientGame } from '../games/registry.js';
 import { useGame } from '../context/GameContext.jsx';
+import GameArt from '../components/GameArt.jsx';
+import ThemeToggle from '../components/ThemeToggle.jsx';
+import { ConnectionDot } from './HubPage.jsx';
 
 export default function GameLandingPage() {
   const { gameId } = useParams();
@@ -27,7 +30,7 @@ export default function GameLandingPage() {
 
   async function handleCreate(e) {
     e.preventDefault();
-    if (!name.trim()) return setLocalError('Please enter your name.');
+    if (!name.trim()) return setLocalError('Enter your name to create a room.');
     setLoading(true);
     setLocalError('');
     const res = await createRoom({ name: name.trim(), gameId: game.id });
@@ -35,14 +38,14 @@ export default function GameLandingPage() {
     if (res?.ok) {
       navigate(`/room/${res.roomCode}`);
     } else {
-      setLocalError(res?.error || 'Failed to create room.');
+      setLocalError(res?.error || 'Could not create the room. Try again.');
     }
   }
 
   async function handleJoin(e) {
     e.preventDefault();
-    if (!name.trim()) return setLocalError('Please enter your name.');
-    if (!roomCode.trim()) return setLocalError('Please enter a room code.');
+    if (!name.trim()) return setLocalError('Enter your name to join.');
+    if (!roomCode.trim()) return setLocalError('Enter the 4-letter room code from the host.');
     setLoading(true);
     setLocalError('');
     const res = await joinRoom({
@@ -53,159 +56,117 @@ export default function GameLandingPage() {
     if (res?.ok) {
       if (res.gameId && res.gameId !== game.id) {
         const actualGame = getClientGame(res.gameId);
-        addToast(
-          `Room ${res.roomCode} is for ${actualGame?.name || res.gameId} — taking you there!`,
-          'info'
-        );
+        addToast(`Room ${res.roomCode} is a ${actualGame?.name || res.gameId} table. Taking you there.`, 'info');
       }
       navigate(`/room/${res.roomCode}`);
     } else {
-      setLocalError(res?.error || 'Failed to join room.');
+      setLocalError(res?.error || 'Could not join the room. Check the code and try again.');
     }
   }
 
+  function switchTab(next) {
+    setTab(next);
+    setLocalError('');
+  }
+
+  const tabClass = (active) =>
+    `flex-1 min-h-[40px] rounded-[0.5rem] text-sm font-bold transition ${
+      active ? 'bg-surface text-ink shadow-lift' : 'text-muted hover:text-ink'
+    }`;
+
   return (
-    <main className="min-h-screen flex flex-col items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md">
-        <div className="mb-6">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1 font-display text-sm font-semibold text-maroon-700 hover:text-maroon-900"
-          >
-            ← Back to Game Parlour
-          </Link>
+    <div className="min-h-[100dvh] flex flex-col pt-safe pb-safe px-safe">
+      <div className="w-full max-w-4xl mx-auto flex items-center justify-between gap-3 py-1">
+        <Link to="/" className="btn-quiet -ml-3">
+          <span aria-hidden="true">‹</span> All games
+        </Link>
+        <div className="flex items-center gap-2">
+          <ConnectionDot connected={connected} />
+          <ThemeToggle />
         </div>
+      </div>
 
-        {/* Header */}
-        <div className="text-center mb-8 animate-fade-in">
-          <div className="text-5xl mb-3" aria-hidden="true">
-            {game.icon}
+      <main className="flex-1 w-full max-w-4xl mx-auto grid md:grid-cols-2 items-center gap-5 md:gap-12 py-4 short:py-1">
+        <header className="flex md:flex-col short:flex-row items-center md:items-start short:items-center gap-4 animate-fade-in">
+          <div className="flex-shrink-0 w-20 h-20 md:w-56 md:h-56 short:w-20 short:h-20 rounded-panel bg-surface-2 border border-line flex items-center justify-center">
+            <GameArt game={game} className="w-full h-full md:w-4/5 md:h-4/5" />
           </div>
-          <h1 className="font-display text-3xl sm:text-4xl font-black text-maroon-700 tracking-wide">
-            {game.name}
-          </h1>
-          <p className="mt-2 font-body italic text-parchment-500 text-base">
-            {game.tagline}
-          </p>
-          <span className="mt-3 inline-block text-xs font-display font-bold px-3 py-1 rounded-full bg-gold-400 bg-opacity-25 text-maroon-800 border border-gold-500">
-            {game.playerCountLabel}
-          </span>
-        </div>
-
-        {/* Card */}
-        <div className="card-parchment animate-bounce-in">
-          <div className="flex items-center gap-2 mb-6">
-            <span
-              className={`w-2.5 h-2.5 rounded-full ${connected ? 'bg-green-500' : 'bg-red-500'}`}
-              aria-hidden="true"
-            />
-            <span className="text-sm text-parchment-500 font-body">
-              {connected ? 'Connected to server' : 'Connecting to server…'}
-            </span>
+          <div className="min-w-0">
+            <h1 className="font-display font-black text-lacquer leading-tight text-[clamp(1.5rem,5vw,2.75rem)]">
+              {game.name}
+            </h1>
+            <p className="mt-1 md:mt-3 text-muted text-sm md:text-lg leading-snug">{game.tagline}</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              <span className="chip bg-brass/15 text-ink border border-brass/40">{game.playerCountLabel}</span>
+              {game.hasBots && (
+                <span className="chip bg-peacock/15 text-peacock border border-peacock/30">Play the computer</span>
+              )}
+            </div>
           </div>
+        </header>
 
-          <div className="flex gap-2 mb-6" role="tablist" aria-label="Room options">
-            <button
-              role="tab"
-              aria-selected={tab === 'create'}
-              className={`flex-1 py-2 px-4 rounded-lg font-display font-semibold text-sm transition-all duration-200 ${
-                tab === 'create'
-                  ? 'bg-maroon-700 text-parchment-100 shadow-md'
-                  : 'bg-parchment-200 text-maroon-700 hover:bg-parchment-300'
-              }`}
-              onClick={() => {
-                setTab('create');
-                setLocalError('');
-              }}
-            >
-              Create Room
+        <section className="panel p-4 sm:p-6 short:py-3 w-full max-w-md md:max-w-none mx-auto animate-pop-in">
+          <div className="flex gap-1 p-1 mb-5 short:mb-3 rounded-tile bg-surface-2" role="tablist" aria-label="Create or join a room">
+            <button role="tab" aria-selected={tab === 'create'} className={tabClass(tab === 'create')} onClick={() => switchTab('create')}>
+              Create room
             </button>
-            <button
-              role="tab"
-              aria-selected={tab === 'join'}
-              className={`flex-1 py-2 px-4 rounded-lg font-display font-semibold text-sm transition-all duration-200 ${
-                tab === 'join'
-                  ? 'bg-maroon-700 text-parchment-100 shadow-md'
-                  : 'bg-parchment-200 text-maroon-700 hover:bg-parchment-300'
-              }`}
-              onClick={() => {
-                setTab('join');
-                setLocalError('');
-              }}
-            >
-              Join Room
+            <button role="tab" aria-selected={tab === 'join'} className={tabClass(tab === 'join')} onClick={() => switchTab('join')}>
+              Join room
             </button>
           </div>
 
-          <form onSubmit={tab === 'create' ? handleCreate : handleJoin} noValidate>
-            <div className="space-y-4">
+          <form onSubmit={tab === 'create' ? handleCreate : handleJoin} noValidate className="flex flex-col gap-4 short:gap-2.5">
+            <div>
+              <label htmlFor="player-name" className="label">
+                Your name
+              </label>
+              <input
+                id="player-name"
+                type="text"
+                className="input-field"
+                placeholder="Up to 16 characters"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                maxLength={16}
+                autoComplete="nickname"
+                aria-required="true"
+              />
+            </div>
+
+            {tab === 'join' && (
               <div>
-                <label
-                  htmlFor="player-name"
-                  className="block text-sm font-display font-semibold text-maroon-700 mb-1"
-                >
-                  Your Name
+                <label htmlFor="room-code" className="label">
+                  Room code
                 </label>
                 <input
-                  id="player-name"
+                  id="room-code"
                   type="text"
-                  className="input-field"
-                  placeholder="e.g. Arjun (1–16 chars)"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  maxLength={16}
+                  inputMode="text"
+                  autoCapitalize="characters"
+                  className="input-field uppercase tracking-[0.4em] text-center text-2xl font-display font-bold"
+                  placeholder="ABCD"
+                  value={roomCode}
+                  onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
+                  maxLength={4}
                   autoComplete="off"
                   aria-required="true"
                 />
               </div>
+            )}
 
-              {tab === 'join' && (
-                <div>
-                  <label
-                    htmlFor="room-code"
-                    className="block text-sm font-display font-semibold text-maroon-700 mb-1"
-                  >
-                    Room Code
-                  </label>
-                  <input
-                    id="room-code"
-                    type="text"
-                    className="input-field uppercase tracking-widest text-center text-xl font-display"
-                    placeholder="ABCD"
-                    value={roomCode}
-                    onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
-                    maxLength={4}
-                    autoComplete="off"
-                    aria-required="true"
-                  />
-                </div>
-              )}
+            {localError && (
+              <p className="text-danger text-sm bg-danger/10 border border-danger/30 rounded-tile px-3 py-2" role="alert">
+                {localError}
+              </p>
+            )}
 
-              {localError && (
-                <p
-                  className="text-red-700 text-sm font-body bg-red-50 border border-red-200 rounded-lg px-3 py-2"
-                  role="alert"
-                >
-                  {localError}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                className="btn-primary w-full"
-                disabled={loading || !connected}
-                aria-busy={loading}
-              >
-                {loading
-                  ? 'Please wait…'
-                  : tab === 'create'
-                  ? 'Create Room'
-                  : 'Join Room'}
-              </button>
-            </div>
+            <button type="submit" className="btn-primary w-full" disabled={loading || !connected} aria-busy={loading}>
+              {loading ? 'One moment…' : tab === 'create' ? 'Create room' : 'Join room'}
+            </button>
+            {!connected && <p className="text-xs text-muted text-center -mt-2">Waiting for the game server…</p>}
           </form>
-        </div>
-      </div>
-    </main>
+        </section>
+      </main>
+    </div>
   );
 }

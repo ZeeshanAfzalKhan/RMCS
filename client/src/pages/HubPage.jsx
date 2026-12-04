@@ -1,90 +1,70 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { listClientGames } from '../games/registry.js';
 import { useGame } from '../context/GameContext.jsx';
+import GameArt from '../components/GameArt.jsx';
+import ThemeToggle from '../components/ThemeToggle.jsx';
+
+export function ConnectionDot({ connected }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-sm text-muted" role="status">
+      <span
+        className={`w-2 h-2 rounded-full ${connected ? 'bg-success' : 'bg-danger animate-pulse-soft'}`}
+        aria-hidden="true"
+      />
+      {connected ? 'Online' : 'Connecting…'}
+    </span>
+  );
+}
 
 export default function HubPage() {
-  const navigate = useNavigate();
   const { connected } = useGame();
   const games = listClientGames();
 
   return (
-    <main className="min-h-screen flex flex-col items-center justify-center px-4 py-12">
-      <div className="w-full max-w-4xl">
-        {/* Header */}
-        <header className="text-center mb-10 animate-fade-in">
-          <p className="font-display text-xs uppercase tracking-[0.25em] text-gold-600 font-bold mb-2">
-            Multiplayer Tabletop
-          </p>
-          <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-black text-maroon-700 tracking-wide">
+    <div className="min-h-[100dvh] flex flex-col pt-safe pb-safe px-safe">
+      <div className="w-full max-w-5xl mx-auto flex items-center justify-between gap-3 py-1">
+        <ConnectionDot connected={connected} />
+        <ThemeToggle />
+      </div>
+
+      <main className="flex-1 w-full max-w-5xl mx-auto flex flex-col justify-center gap-5 sm:gap-10 short:gap-3 py-3 sm:py-8 short:py-1">
+        <header className="text-center animate-fade-in">
+          <h1 className="font-display font-black text-lacquer tracking-wide leading-none text-[clamp(2.25rem,8vw,4.5rem)] short:text-[2rem]">
             Game Parlour
           </h1>
-          <p className="mt-3 font-body italic text-parchment-500 text-lg">
-            Choose a parlour game to host or join a room with friends
+          <p className="mt-3 short:mt-1 text-muted text-base sm:text-lg short:text-sm max-w-[36ch] mx-auto">
+            Pick a table, then invite friends with a room code or play the computer.
           </p>
-
-          <div className="mt-4 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-parchment-100 border border-parchment-300 shadow-sm">
-            <span
-              className={`w-2.5 h-2.5 rounded-full ${connected ? 'bg-green-500' : 'bg-red-500'}`}
-              aria-hidden="true"
-            />
-            <span className="text-xs text-maroon-700 font-body">
-              {connected ? 'Connected to server' : 'Connecting to server…'}
-            </span>
-          </div>
         </header>
 
-        {/* Game Cards Grid: 1 col at 360px, 2-3 cols on desktop */}
-        <section
-          aria-label="Available games"
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
-        >
-          {games.map((game) => {
-            return (
-              <button
-                key={game.id}
-                type="button"
-                onClick={() => navigate(`/game/${game.id}`)}
-                aria-label={`Play ${game.name}, ${game.playerCountLabel}`}
-                className="card-parchment text-left flex flex-col justify-between transition-all duration-200 group hover:-translate-y-1 hover:shadow-xl hover:border-gold-500 focus-visible:-translate-y-1 cursor-pointer"
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-3 mb-4">
-                    <span
-                      className="text-5xl transition-transform duration-200 group-hover:scale-110"
-                      aria-hidden="true"
-                    >
-                      {game.icon}
-                    </span>
-                    <span className="text-xs font-display font-bold px-2.5 py-1 rounded-full border bg-gold-400 bg-opacity-25 text-maroon-800 border-gold-500">
-                      {game.playerCountLabel}
-                    </span>
-                  </div>
-
-                  <h2 className="font-display text-xl font-bold text-maroon-700 mb-2">
-                    {game.name}
-                  </h2>
-                  <p className="font-body text-sm text-parchment-500 leading-relaxed">
-                    {game.tagline}
-                  </p>
+        <section aria-label="Games" className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-5">
+          {games.map((game) => (
+            <Link
+              key={game.id}
+              to={`/game/${game.id}`}
+              className="panel group flex md:flex-col items-center md:items-stretch gap-4 short:gap-2 p-3 sm:p-4 md:p-5 short:p-3 transition hover:border-brass"
+            >
+              <div className="flex-shrink-0 w-20 h-20 sm:w-24 sm:h-24 md:w-full md:h-auto md:aspect-[4/3] short:aspect-auto short:h-20 rounded-tile bg-surface-2 border border-line/70 flex items-center justify-center">
+                <GameArt
+                  game={game}
+                  className="w-full h-full md:w-auto md:h-[78%] transition-transform duration-300 group-hover:scale-[1.04]"
+                />
+              </div>
+              <div className="min-w-0 flex-1 flex flex-col gap-1.5">
+                <h2 className="font-display font-bold text-lg sm:text-xl leading-tight">{game.name}</h2>
+                <p className="text-sm text-muted leading-snug line-clamp-2 md:line-clamp-none short:hidden">{game.tagline}</p>
+                <div className="flex flex-wrap gap-1.5 mt-1 md:mt-auto md:pt-2">
+                  <span className="chip bg-brass/15 text-ink border border-brass/40">{game.playerCountLabel}</span>
+                  {game.hasBots && (
+                    <span className="chip bg-peacock/15 text-peacock border border-peacock/30">Play the computer</span>
+                  )}
                 </div>
-
-                <div className="mt-6 pt-4 border-t border-parchment-300 border-dashed flex items-center justify-between">
-                  <span className="font-display text-xs font-bold uppercase tracking-wider text-maroon-700">
-                    Enter Parlour
-                  </span>
-                  <span
-                    className="font-display text-maroon-700 transition-transform duration-200 group-hover:translate-x-1"
-                    aria-hidden="true"
-                  >
-                    →
-                  </span>
-                </div>
-              </button>
-            );
-          })}
+              </div>
+            </Link>
+          ))}
         </section>
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }

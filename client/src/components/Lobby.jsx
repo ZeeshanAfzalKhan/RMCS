@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useGame } from '../context/GameContext.jsx';
 import BotBadge from './BotBadge.jsx';
+import ThemeToggle from './ThemeToggle.jsx';
 
 /** Announce bots joining/leaving for screen readers. */
 function useBotAnnouncement(players) {
@@ -20,6 +21,8 @@ function useBotAnnouncement(players) {
   }, [players]);
   return message;
 }
+
+const capitalize = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 export default function Lobby({ onLeave }) {
   const { state, startGame, updateRoomOptions, addBot, removeBot } = useGame();
@@ -45,6 +48,7 @@ export default function Lobby({ onLeave }) {
   const botConfig = gameMeta?.bots?.supported ? gameMeta.bots : null;
   const selectedDifficulty = botDifficulty ?? botConfig?.default;
   const isFull = playerCount >= maxPlayers;
+  const missing = Math.max(0, minPlayers - playerCount);
 
   async function handleAddBot() {
     setBotBusy(true);
@@ -59,167 +63,165 @@ export default function Lobby({ onLeave }) {
   }
 
   function copyCode() {
-    navigator.clipboard.writeText(code).then(() => {
+    navigator.clipboard?.writeText(code).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     });
   }
 
-  return (
-    <div className="min-h-screen flex flex-col items-center justify-center px-4 py-12">
-      <div className="w-full max-w-lg animate-fade-in">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <div className="text-4xl mb-2" aria-hidden="true">
-            {gameMeta?.icon || '🎲'}
-          </div>
-          <h2 className="font-display text-3xl font-bold text-maroon-700">
-            {gameMeta?.name || 'Game Lobby'}
-          </h2>
-          <p className="font-body italic text-parchment-500 mt-1" aria-live="polite">
-            {canStart
-              ? 'All required players joined — ready to start!'
-              : `Waiting for players (${playerCount}/${maxPlayers})…`}
-          </p>
-        </div>
+  const readiness = canStart
+    ? isHost
+      ? 'Everyone needed is here.'
+      : 'Waiting for the host to start.'
+    : `Waiting for ${missing} more player${missing === 1 ? '' : 's'}${botConfig && isHost ? ', or add a bot' : ''}.`;
 
-        {/* Room code */}
-        <div className="card-parchment mb-6">
-          <div className="flex items-center justify-between gap-4 flex-wrap">
-            <div>
-              <p className="text-xs font-display font-semibold text-parchment-500 uppercase tracking-wider mb-1">
-                Room Code
-              </p>
-              <p className="font-display text-5xl font-black text-maroon-700 tracking-widest">
+  return (
+    <div className="min-h-[100dvh] flex flex-col">
+      <header className="pt-safe px-safe pb-2 border-b border-line/70 bg-surface/70 backdrop-blur-sm">
+        <div className="max-w-5xl mx-auto flex items-center gap-2">
+          <span className="text-2xl" aria-hidden="true">
+            {gameMeta?.icon || '🎲'}
+          </span>
+          <h1 className="font-display font-bold text-base sm:text-lg truncate">{gameMeta?.name || 'Lobby'}</h1>
+          <div className="ml-auto">
+            <ThemeToggle />
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1 w-full max-w-5xl mx-auto px-safe py-4 sm:py-6 grid gap-4 md:grid-cols-2 md:gap-6 content-start md:content-center">
+        <div className="flex flex-col gap-4">
+          {/* Room code */}
+          <section className="panel p-4 sm:p-5 flex items-center justify-between gap-4" aria-label="Room code">
+            <div className="min-w-0">
+              <p className="text-sm text-muted">Share this code to invite friends</p>
+              <p className="font-display font-black text-lacquer tracking-[0.2em] leading-none mt-1 text-[clamp(2.25rem,9vw,3.5rem)]">
                 {code}
               </p>
             </div>
-            <button
-              onClick={copyCode}
-              className="btn-secondary text-sm"
-              aria-label="Copy room code to clipboard"
-            >
-              {copied ? '✓ Copied!' : '📋 Copy Code'}
+            <button onClick={copyCode} className="btn-secondary flex-shrink-0" aria-label="Copy room code">
+              {copied ? 'Copied' : 'Copy'}
             </button>
-          </div>
-          <p className="mt-3 text-sm font-body text-parchment-500">
-            Share this code or link with friends to let them join.
-          </p>
-        </div>
+          </section>
 
-        {/* Players list */}
-        <div className="card-parchment mb-6">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="font-display font-bold text-maroon-700">Players</h3>
-            <span className="font-display font-bold text-lg text-parchment-500">
-              {playerCount} / {maxPlayers}
-            </span>
-          </div>
-
-          <ul className="space-y-3" aria-label="Player list">
-            {players.map((p, i) => (
-              <li key={p.id} className="flex items-center gap-3">
-                <span className="text-xl w-7 text-center font-display text-maroon-700" aria-hidden="true">
-                  {i + 1}.
-                </span>
-                <span className="font-body font-semibold text-maroon-800 flex-1 truncate">
-                  {p.name}
-                </span>
-                {p.isBot && <BotBadge difficulty={p.difficulty} />}
-                {p.isHost && (
-                  <span className="bg-gold-400 text-maroon-900 text-xs font-display font-bold px-2 py-0.5 rounded-full">
-                    HOST
-                  </span>
-                )}
-                {p.id === playerId && (
-                  <span className="text-xs text-parchment-500 font-body italic">(you)</span>
-                )}
-                {!p.connected && (
-                  <span className="text-xs text-red-600 font-display font-semibold">offline</span>
-                )}
-                {p.isBot && isHost && (
-                  <button
-                    type="button"
-                    onClick={() => removeBot(p.id)}
-                    className="text-xs font-display font-bold text-maroon-700 border border-parchment-300 rounded-full w-6 h-6 flex items-center justify-center hover:bg-parchment-200"
-                    aria-label={`Remove ${p.name}`}
-                    title="Remove bot"
-                  >
-                    ✕
-                  </button>
-                )}
-              </li>
-            ))}
-
-            {Array.from({ length: Math.max(0, maxPlayers - playerCount) }).map((_, i) => (
-              <li key={`empty-${i}`} className="flex items-center gap-3 opacity-40">
-                <span className="text-xl w-7 text-center" aria-hidden="true">👤</span>
-                <span className="font-body italic text-parchment-400">Waiting for player…</span>
-              </li>
-            ))}
-          </ul>
-
-          <p className="sr-only" aria-live="polite" role="status">
-            {botAnnouncement}
-          </p>
-
-          {botConfig && isHost && (
-            <div className="mt-4 pt-4 border-t border-parchment-300 flex items-center gap-2 flex-wrap">
-              <label htmlFor="bot-difficulty" className="font-display font-bold text-maroon-700 text-sm">
-                Bot difficulty
-              </label>
-              <select
-                id="bot-difficulty"
-                value={selectedDifficulty}
-                onChange={(e) => setBotDifficulty(e.target.value)}
-                className="bg-parchment-50 border-2 border-parchment-300 rounded-lg px-2 py-1 font-display text-sm text-maroon-800"
-              >
-                {botConfig.difficulties.map((d) => (
-                  <option key={d} value={d}>
-                    {d[0].toUpperCase() + d.slice(1)}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                className="btn-secondary text-sm ml-auto"
-                onClick={handleAddBot}
-                disabled={isFull || botBusy}
-                aria-label={`Add a ${selectedDifficulty} computer player`}
-                title={isFull ? 'Room is full' : 'Add a computer player'}
-              >
-                🤖 Add Bot
-              </button>
+          {/* Seats */}
+          <section className="panel p-4 sm:p-5" aria-labelledby="seats-heading">
+            <div className="flex items-baseline justify-between mb-3">
+              <h2 id="seats-heading" className="font-display font-bold text-lg">
+                Players
+              </h2>
+              <span className="text-sm text-muted tabular-nums">
+                {playerCount} of {maxPlayers} seats
+              </span>
             </div>
-          )}
+
+            <ul className="flex flex-col gap-1.5" aria-label="Player list">
+              {players.map((p, i) => (
+                <li
+                  key={p.id}
+                  className="flex items-center gap-2.5 min-h-[44px] rounded-tile bg-surface-2/60 border border-line/60 pl-2.5 pr-1.5"
+                >
+                  <span
+                    className={`w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0 ${
+                      p.isBot ? 'bg-peacock/20 text-peacock' : 'bg-lacquer/15 text-lacquer'
+                    }`}
+                    aria-hidden="true"
+                  >
+                    {i + 1}
+                  </span>
+                  <span className="font-bold flex-1 min-w-0 truncate">
+                    {p.name}
+                    {p.id === playerId && <span className="font-normal text-muted"> (you)</span>}
+                  </span>
+                  {p.isBot && <BotBadge difficulty={p.difficulty} />}
+                  {p.isHost && <span className="chip bg-brass/20 text-ink border border-brass/50">Host</span>}
+                  {!p.connected && <span className="chip bg-danger/15 text-danger">offline</span>}
+                  {p.isBot && isHost && (
+                    <button
+                      type="button"
+                      onClick={() => removeBot(p.id)}
+                      className="w-9 h-9 rounded-md flex-shrink-0 text-muted hover:text-danger hover:bg-danger/10"
+                      aria-label={`Remove ${p.name}`}
+                      title="Remove bot"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </li>
+              ))}
+
+              {Array.from({ length: Math.max(0, maxPlayers - playerCount) }).map((_, i) => (
+                <li
+                  key={`empty-${i}`}
+                  className="flex items-center gap-2.5 min-h-[44px] rounded-tile border border-dashed border-line pl-2.5 text-muted"
+                >
+                  <span className="w-7 h-7 rounded-full border border-dashed border-line flex-shrink-0" aria-hidden="true" />
+                  <span className="text-sm italic">Open seat</span>
+                </li>
+              ))}
+            </ul>
+
+            <p className="sr-only" aria-live="polite" role="status">
+              {botAnnouncement}
+            </p>
+
+            {botConfig && isHost && (
+              <div className="mt-3 pt-3 border-t border-line/70 flex items-end gap-2 flex-wrap">
+                <div className="flex-1 min-w-[8rem]">
+                  <label htmlFor="bot-difficulty" className="label">
+                    Bot difficulty
+                  </label>
+                  <select
+                    id="bot-difficulty"
+                    value={selectedDifficulty}
+                    onChange={(e) => setBotDifficulty(e.target.value)}
+                    className="input-field min-h-[44px] py-0"
+                  >
+                    {botConfig.difficulties.map((d) => (
+                      <option key={d} value={d}>
+                        {capitalize(d)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={handleAddBot}
+                  disabled={isFull || botBusy}
+                  aria-label={`Add a ${selectedDifficulty} computer player`}
+                  title={isFull ? 'All seats are taken' : 'Add a computer player'}
+                >
+                  Add bot
+                </button>
+              </div>
+            )}
+          </section>
         </div>
 
-        {/* Game options */}
+        {/* Table settings */}
         {optionDefs.length > 0 && (
-          <div className="card-parchment mb-6">
-            <div className="space-y-4">
+          <section className="panel p-4 sm:p-5 self-start" aria-labelledby="settings-heading">
+            <h2 id="settings-heading" className="font-display font-bold text-lg mb-3">
+              Table settings
+            </h2>
+            <div className="flex flex-col gap-4">
               {optionDefs.map((opt) => {
                 if (opt.type !== 'select') return null;
                 const currentVal = options[opt.id] ?? opt.default;
-                const formatChoice = (c) =>
-                  opt.id === 'gridSize' ? `${c}×${c}` : String(c);
+                const formatChoice = (c) => (opt.id === 'gridSize' ? `${c}×${c}` : String(c));
 
                 return (
                   <div key={opt.id}>
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="font-display font-bold text-maroon-700 text-sm">
-                        {opt.label}
-                      </span>
-                      {!isHost && (
-                        <span className="text-xs font-body italic text-parchment-500">
-                          Host selects
-                        </span>
-                      )}
+                    <div className="flex items-baseline justify-between mb-1.5">
+                      <span className="label mb-0">{opt.label}</span>
+                      {!isHost && <span className="text-xs text-muted">Chosen by the host</span>}
                     </div>
                     <div
                       role="radiogroup"
                       aria-label={opt.label}
-                      className="grid grid-cols-4 gap-2"
+                      className="grid gap-1.5"
+                      style={{ gridTemplateColumns: `repeat(${Math.min(opt.choices.length, 4)}, minmax(0, 1fr))` }}
                     >
                       {opt.choices.map((choice) => {
                         const selected = currentVal === choice;
@@ -231,12 +233,12 @@ export default function Lobby({ onLeave }) {
                             aria-checked={selected}
                             disabled={!isHost}
                             onClick={() => updateRoomOptions({ [opt.id]: choice })}
-                            className={`py-2 px-3 rounded-lg font-display font-bold text-sm border-2 transition-all ${
+                            className={`min-h-[44px] rounded-tile text-sm font-bold border transition ${
                               selected
-                                ? 'bg-maroon-700 text-parchment-100 border-gold-500 shadow-sm'
+                                ? 'bg-lacquer text-on-lacquer border-lacquer'
                                 : isHost
-                                ? 'bg-parchment-50 text-maroon-800 border-parchment-300 hover:bg-parchment-200 hover:border-gold-500 cursor-pointer'
-                                : 'bg-parchment-50 text-parchment-500 border-parchment-200 opacity-75 cursor-default'
+                                ? 'bg-surface border-line hover:border-brass'
+                                : 'bg-surface border-line/60 text-muted cursor-default'
                             }`}
                           >
                             {formatChoice(choice)}
@@ -248,43 +250,36 @@ export default function Lobby({ onLeave }) {
                 );
               })}
             </div>
-          </div>
+          </section>
         )}
+      </main>
 
-        {/* Actions */}
-        <div className="flex flex-col sm:flex-row gap-3">
-          {isHost ? (
-            <button
-              className="btn-primary flex-1"
-              onClick={handleStart}
-              disabled={!canStart || loading}
-              title={!canStart ? `Need ${minPlayers} players to start` : 'Start the game'}
-              aria-disabled={!canStart}
-            >
-              {loading
-                ? 'Starting…'
-                : !canStart
-                ? `Waiting for players (${playerCount}/${minPlayers})…`
-                : '▶ Start Game'}
-            </button>
-          ) : (
-            <div
-              className="flex-1 text-center py-3 font-body italic text-parchment-500 animate-pulse-soft"
-              aria-live="polite"
-            >
-              Waiting for host to start the game…
-            </div>
-          )}
-
-          <button
-            className="btn-secondary"
-            onClick={onLeave}
-            aria-label="Leave the lobby"
-          >
+      {/* Action bar: always reachable at the bottom of the screen. */}
+      <footer className="sticky bottom-0 border-t border-line/70 bg-surface/90 backdrop-blur-sm px-safe pt-3 pb-safe">
+        <div className="max-w-5xl mx-auto flex items-center gap-2 sm:gap-3">
+          <p className="hidden sm:block flex-1 text-sm text-muted" aria-live="polite">
+            {readiness}
+          </p>
+          <button className="btn-secondary" onClick={onLeave}>
             Leave
           </button>
+          {isHost ? (
+            <button
+              className="btn-primary flex-1 sm:flex-none sm:min-w-[12rem]"
+              onClick={handleStart}
+              disabled={!canStart || loading}
+              aria-describedby="lobby-readiness"
+            >
+              {loading ? 'Starting…' : canStart ? 'Start game' : `Need ${missing} more`}
+            </button>
+          ) : (
+            <p className="flex-1 sm:hidden text-sm text-muted text-center animate-pulse-soft">{readiness}</p>
+          )}
+          <span id="lobby-readiness" className="sr-only">
+            {readiness}
+          </span>
         </div>
-      </div>
+      </footer>
     </div>
   );
 }

@@ -1,55 +1,68 @@
 /** @type {import('tailwindcss').Config} */
+
+// Every colour is a CSS variable (RGB channels) defined in src/index.css, so the
+// whole UI switches between the day (paper) and evening (walnut) themes at once.
+const v = (name) => `rgb(var(--${name}) / <alpha-value>)`;
+
 export default {
   content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
     extend: {
+      screens: {
+        // Phones held sideways: wide enough for desktop layouts, but very short.
+        short: { raw: '(max-height: 500px) and (orientation: landscape)' },
+      },
       fontFamily: {
-        display: ['"Cinzel"', 'serif'],
-        body: ['"Playfair Display"', 'Georgia', 'serif'],
+        display: ['"Cinzel"', 'Georgia', 'serif'],
+        body: ['"Alegreya Sans"', 'system-ui', 'sans-serif'],
       },
       colors: {
-        parchment: {
-          50: '#fdf8f0',
-          100: '#f9edd8',
-          200: '#f2d9b0',
-          300: '#e8c07d',
-          400: '#d4a04a',
-          500: '#c48a2c',
-        },
-        maroon: {
-          600: '#7f1d1d',
-          700: '#6b1515',
-          800: '#57100f',
-          900: '#430b0a',
-        },
-        gold: {
-          400: '#f59e0b',
-          500: '#d97706',
-          600: '#b45309',
-        },
+        bg: v('bg'),
+        'bg-deep': v('bg-deep'),
+        surface: v('surface'),
+        'surface-2': v('surface-2'),
+        line: v('line'),
+        ink: v('ink'),
+        muted: v('muted'),
+        lacquer: v('lacquer'),
+        'lacquer-deep': v('lacquer-deep'),
+        'on-lacquer': v('on-lacquer'),
+        brass: v('brass'),
+        peacock: v('peacock'),
+        success: v('success'),
+        danger: v('danger'),
+        warn: v('warn'),
+        p1: v('p1'),
+        p2: v('p2'),
+        p3: v('p3'),
+        p4: v('p4'),
       },
-      backgroundImage: {
-        parchment: 'radial-gradient(ellipse at top, #f9edd8 0%, #f2d9b0 50%, #e8c07d 100%)',
+      borderRadius: {
+        tile: '0.625rem',
+        panel: '1rem',
+      },
+      boxShadow: {
+        lift: '0 1px 0 rgb(var(--line) / 0.6), 0 8px 24px -12px rgb(var(--shadow) / 0.45)',
+        tray: 'inset 0 1px 0 rgb(255 255 255 / 0.25), 0 18px 40px -22px rgb(var(--shadow) / 0.7)',
       },
       keyframes: {
         'fade-in': {
-          from: { opacity: 0, transform: 'translateY(-8px)' },
+          from: { opacity: 0, transform: 'translateY(6px)' },
           to: { opacity: 1, transform: 'translateY(0)' },
         },
         'pulse-soft': {
           '0%, 100%': { opacity: 1 },
-          '50%': { opacity: 0.5 },
+          '50%': { opacity: 0.45 },
         },
-        'bounce-in': {
-          '0%': { transform: 'scale(0.8)', opacity: 0 },
-          '70%': { transform: 'scale(1.05)' },
+        'pop-in': {
+          '0%': { transform: 'scale(0.94)', opacity: 0 },
           '100%': { transform: 'scale(1)', opacity: 1 },
         },
       },
       animation: {
-        'fade-in': 'fade-in 0.4s ease-out',
-        'pulse-soft': 'pulse-soft 2s ease-in-out infinite',
-        'bounce-in': 'bounce-in 0.5s ease-out',
+        'fade-in': 'fade-in 0.3s ease-out both',
+        'pulse-soft': 'pulse-soft 1.8s ease-in-out infinite',
+        'pop-in': 'pop-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both',
       },
     },
   },

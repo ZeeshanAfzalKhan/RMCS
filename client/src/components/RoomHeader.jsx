@@ -1,7 +1,9 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useGame } from '../context/GameContext.jsx';
+import ThemeToggle from './ThemeToggle.jsx';
 
+/** Compact top bar used on every in-game screen. */
 export default function RoomHeader({ gameMeta, roomCode, onLeave }) {
   const { leaveRoom } = useGame();
   const navigate = useNavigate();
@@ -13,32 +15,29 @@ export default function RoomHeader({ gameMeta, roomCode, onLeave }) {
   }
 
   return (
-    <header className="flex items-center justify-between w-full gap-3">
-      <div className="flex items-center gap-2 min-w-0">
+    <header className="pt-safe px-safe pb-2 border-b border-line/70 bg-surface/70 backdrop-blur-sm">
+      <div className="max-w-6xl mx-auto flex items-center gap-2 sm:gap-3">
         {gameMeta?.icon && (
-          <span className="text-2xl flex-shrink-0" aria-hidden="true">
+          <span className="text-xl sm:text-2xl flex-shrink-0" aria-hidden="true">
             {gameMeta.icon}
           </span>
         )}
-        <div className="min-w-0">
-          {gameMeta?.name && (
-            <p className="font-display font-bold text-maroon-800 text-sm truncate">
-              {gameMeta.name}
-            </p>
-          )}
-          <p className="font-display font-bold text-maroon-700 tracking-widest text-xs">
-            #{roomCode}
-          </p>
+        <h1 className="font-display font-bold text-ink text-sm sm:text-base truncate min-w-0">
+          {gameMeta?.name}
+        </h1>
+        <span
+          className="ml-1 flex-shrink-0 font-display font-bold text-xs sm:text-sm tracking-[0.18em] text-lacquer bg-surface-2 border border-line rounded-md px-2 py-0.5"
+          aria-label={`Room code ${roomCode}`}
+        >
+          {roomCode}
+        </span>
+        <div className="ml-auto flex items-center gap-1 flex-shrink-0">
+          <ThemeToggle />
+          <button className="btn-secondary min-h-[40px] px-3 text-sm" onClick={handleLeave}>
+            Leave
+          </button>
         </div>
       </div>
-
-      <button
-        className="btn-secondary text-xs py-1.5 px-3 flex-shrink-0"
-        onClick={handleLeave}
-        aria-label="Leave game"
-      >
-        Leave
-      </button>
     </header>
   );
 }

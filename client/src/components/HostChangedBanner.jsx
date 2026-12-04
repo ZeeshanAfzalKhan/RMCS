@@ -11,19 +11,16 @@ export default function HostChangedBanner({ info, onDismiss }) {
 
   return (
     <div
-      className="fixed top-0 left-0 right-0 z-40 bg-blue-100 border-b-4 border-blue-500 px-4 py-3 flex items-center justify-between gap-4 shadow-lg animate-fade-in"
+      className="pointer-events-auto animate-pop-in flex items-center gap-3 w-full rounded-tile border border-brass/60 bg-surface shadow-lift pl-3 pr-1 py-1.5"
       role="status"
-      aria-live="polite"
     >
-      <div className="flex items-center gap-3">
-        <span className="text-2xl flex-shrink-0" aria-hidden="true">👑</span>
-        <p className="font-body text-blue-900 text-sm">
-          <strong className="font-display">{info.name}</strong> is now the host.
-        </p>
-      </div>
+      <span className="text-lg flex-shrink-0" aria-hidden="true">👑</span>
+      <p className="text-sm flex-1 py-1">
+        <strong>{info.name}</strong> is now the host.
+      </p>
       <button
         onClick={onDismiss}
-        className="flex-shrink-0 text-blue-700 hover:text-blue-900 font-bold text-lg leading-none focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 rounded"
+        className="flex-shrink-0 w-9 h-9 rounded-md text-muted hover:text-ink hover:bg-surface-2"
         aria-label="Dismiss host change notice"
       >
         ✕

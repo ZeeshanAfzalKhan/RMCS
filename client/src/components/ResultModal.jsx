@@ -1,7 +1,31 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useGame } from '../context/GameContext.jsx';
 
+/** Result outcome card shared by the game result dialogs. */
+export function ResultHeadline({ tone = 'neutral', icon, children }) {
+  const tones = {
+    win: 'border-success/50 bg-success/10',
+    loss: 'border-danger/40 bg-danger/10',
+    warn: 'border-warn/50 bg-warn/10',
+    neutral: 'border-brass/50 bg-brass/10',
+  };
+  return (
+    <div className={`rounded-panel border p-4 sm:p-5 text-center ${tones[tone] || tones.neutral}`}>
+      {icon && (
+        <div className="text-4xl sm:text-5xl mb-2" aria-hidden="true">
+          {icon}
+        </div>
+      )}
+      <div className="font-display font-bold text-lg sm:text-xl text-ink">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * Result dialog. Content scrolls inside the sheet, so it fits short screens;
+ * on phones it rises from the bottom, on larger screens it is centred.
+ */
 export default function ResultModal({
   isOpen,
   ariaLabel = 'Round result',
@@ -13,6 +37,11 @@ export default function ResultModal({
 }) {
   const { nextRound, leaveRoom } = useGame();
   const navigate = useNavigate();
+  const primaryRef = useRef(null);
+
+  useEffect(() => {
+    if (isOpen) primaryRef.current?.focus();
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -29,30 +58,27 @@ export default function ResultModal({
 
   return (
     <div
-      className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 px-4 py-8 overflow-y-auto"
+      className="fixed inset-0 z-40 bg-black/55 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={ariaLabel}
     >
-      <div className="w-full max-w-md animate-bounce-in">
-        {children}
+      <div className="w-full sm:max-w-md max-h-[92dvh] flex flex-col bg-bg border border-line rounded-t-panel sm:rounded-panel shadow-tray animate-pop-in">
+        <div className="overflow-y-auto overscroll-contain p-4 sm:p-5 flex flex-col gap-3">{children}</div>
 
-        <div className="flex flex-col gap-3 mt-4">
+        <div className="border-t border-line/70 p-3 sm:p-4 pb-safe flex flex-col-reverse sm:flex-row gap-2">
+          <button ref={isHost ? undefined : primaryRef} className="btn-secondary sm:flex-1" onClick={handleLeave}>
+            Leave game
+          </button>
           {isHost ? (
-            <button className="btn-primary w-full" onClick={handleNext}>
-              ▶ {rematchLabel}
+            <button ref={primaryRef} className="btn-primary sm:flex-[2]" onClick={handleNext}>
+              {rematchLabel}
             </button>
           ) : (
-            <div
-              className="text-center py-3 font-body italic text-parchment-200 animate-pulse-soft"
-              aria-live="polite"
-            >
-              Waiting for host to start {rematchLabel.toLowerCase()}…
-            </div>
+            <p className="sm:flex-[2] text-center text-sm text-muted py-2.5 animate-pulse-soft" aria-live="polite">
+              Waiting for the host to start the {rematchLabel.toLowerCase()}…
+            </p>
           )}
-          <button className="btn-secondary w-full bg-parchment-100" onClick={handleLeave}>
-            Leave Game
-          </button>
         </div>
       </div>
     </div>
