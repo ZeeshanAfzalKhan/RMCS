@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import GameFrame from '../../components/GameFrame.jsx';
 import PlayerChip from '../../components/PlayerChip.jsx';
 import Scoreboard from '../../components/Scoreboard.jsx';
@@ -6,6 +6,7 @@ import ResultModal, { ResultHeadline } from '../../components/ResultModal.jsx';
 import { BotThinking } from '../../components/BotBadge.jsx';
 import Die from '../../components/Die.jsx';
 import useGameAction from '../shared/useGameAction.js';
+import useFreshRoll from '../shared/useFreshRoll.js';
 
 /** First letter of a player's name (without a bot's "Bot " prefix). */
 const initialOf = (name) => (name || '?').replace(/^Bot\s+/, '').trim().charAt(0).toUpperCase() || '?';
@@ -186,8 +187,81 @@ function BoardArt({ seatsInPlay }) {
   );
 }
 
+// ── Token walking ─────────────────────────────────────────────────
+const STEP_MS = 150; // one square per step
+const reducedMotion = () =>
+  typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * The token positions to draw. A token that moves forward walks there one
+ * square at a time; a token sent back to base (captured) waits until the
+ * capturing token arrives; anything else (a new round) jumps.
+ */
+function useTokenWalk(tokens) {
+  const [shown, setShown] = useState(tokens ?? {});
+  const shownRef = useRef(shown);
+  const timers = useRef([]);
+
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  // Layout effect: the hold on the old square applies before the browser paints.
+  useLayoutEffect(() => {
+    if (!tokens) return;
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    const from = shownRef.current;
+    const reduce = reducedMotion();
+    const start = {};
+    const walks = [];
+    const sentBack = [];
+    for (const [pid, target] of Object.entries(tokens)) {
+      start[pid] = target.map((t, i) => {
+        const p = from[pid]?.[i];
+        if (p === undefined || p === t || reduce) return t;
+        if (t > p && (p >= 0 || t === 0)) {
+          walks.push({ pid, i, p, t });
+          return p;
+        }
+        if (t === BASE && p >= 0 && p <= LAST_LOOP) {
+          sentBack.push({ pid, i });
+          return p;
+        }
+        return t;
+      });
+    }
+    shownRef.current = start;
+    setShown(start);
+
+    const place = (pid, i, progress) => {
+      const row = [...shownRef.current[pid]];
+      row[i] = progress;
+      shownRef.current = { ...shownRef.current, [pid]: row };
+      setShown(shownRef.current);
+    };
+    let walkMs = 0;
+    for (const { pid, i, p, t } of walks) {
+      let k = 0;
+      for (let q = p + 1; q <= t; q++) {
+        k++;
+        timers.current.push(setTimeout(() => place(pid, i, q), k * STEP_MS));
+      }
+      walkMs = Math.max(walkMs, k * STEP_MS);
+    }
+    for (const { pid, i } of sentBack) {
+      timers.current.push(setTimeout(() => place(pid, i, BASE), walkMs + 120));
+    }
+  }, [tokens]);
+
+  return shown;
+}
+
 export default function LudoBoard({ view, me, send, room }) {
   const { submitting, act } = useGameAction(send);
+  const shownTokens = useTokenWalk(view?.tokens);
+
+  // The die tumbles only for a new roll, not when it remounts (e.g. the Roll
+  // button appearing); until it lands, the result stays hidden.
+  const freshRoll = useFreshRoll(view?.rollCount);
 
   const playersById = useMemo(() => new Map((room?.players ?? []).map((p) => [p.id, p])), [room?.players]);
 
@@ -198,7 +272,7 @@ export default function LudoBoard({ view, me, send, room }) {
   const playing = phase === 'ROLL' || phase === 'MOVE';
   const isMyTurn = playing && view.turnPlayerId === me?.id && !room.paused;
   const canRoll = isMyTurn && phase === 'ROLL' && !submitting;
-  const canMove = isMyTurn && phase === 'MOVE' && !submitting;
+  const canMove = isMyTurn && phase === 'MOVE' && !submitting && !freshRoll;
   const movable = new Set(canMove ? view.movable ?? [] : []);
   const turnPlayer = playersById.get(view.turnPlayerId);
   const nameOf = (id) => (id === me?.id ? 'You' : playersById.get(id)?.name ?? 'Someone');
@@ -218,6 +292,10 @@ export default function LudoBoard({ view, me, send, room }) {
   if (room.paused) {
     status = 'Paused while a player reconnects';
     tone = 'paused';
+  } else if (freshRoll && playing) {
+    const roller = phase === 'MOVE' ? view.turnPlayerId : ev?.playerId ?? view.turnPlayerId;
+    status = roller === me?.id ? 'Rolling…' : `${nameOf(roller)} is rolling…`;
+    tone = roller === me?.id ? 'turn' : 'neutral';
   } else if (phase === 'RESULT') {
     if (view.abortedReason) status = view.abortedReason;
     else if (winnerId === me?.id) {
@@ -266,7 +344,7 @@ export default function LudoBoard({ view, me, send, room }) {
   const groups = new Map();
   for (const pid of order) {
     const seat = colors[pid];
-    (view.tokens?.[pid] ?? []).forEach((p, i) => {
+    (shownTokens[pid] ?? view.tokens?.[pid] ?? []).forEach((p, i) => {
       const place = placeOf(seat, p, i, tokensEach);
       if (!groups.has(place.key)) groups.set(place.key, []);
       groups.get(place.key).push({ pid, seat, index: i, progress: p, x: place.x, y: place.y });
@@ -334,8 +412,11 @@ export default function LudoBoard({ view, me, send, room }) {
         .ludo-glow { transform-box: fill-box; transform-origin: center; animation: ludo-glow 1.1s ease-in-out infinite; }
         @keyframes ludo-ready { 0%, 100% { box-shadow: 0 0 0 0 rgb(var(--brass) / 0.55); } 50% { box-shadow: 0 0 0 0.45rem rgb(var(--brass) / 0); } }
         .ludo-ready { animation: ludo-ready 1.4s ease-in-out infinite; }
-        .ludo-token { transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1); }
-        @media (prefers-reduced-motion: reduce) { .ludo-glow, .ludo-ready { animation: none; } .ludo-token { transition: none; } }
+        .ludo-token { transition: transform ${STEP_MS}ms cubic-bezier(0.3, 0.7, 0.4, 1); }
+        .ludo-token.ludo-far { transition-duration: 450ms; transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+        @keyframes ludo-hop { 0% { transform: translateY(0) scale(1); } 45% { transform: translateY(-0.16px) scale(1.2); } 100% { transform: translateY(0) scale(1); } }
+        .ludo-hop { transform-box: fill-box; transform-origin: center; animation: ludo-hop ${STEP_MS}ms ease-out; }
+        @media (prefers-reduced-motion: reduce) { .ludo-glow, .ludo-ready, .ludo-hop { animation: none; } .ludo-token { transition: none; } }
       `}</style>
       <div className="fit-square p-1">
         <div className="w-full h-full panel shadow-tray p-[2%]">
@@ -352,7 +433,7 @@ export default function LudoBoard({ view, me, send, room }) {
                 return (
                   <g
                     key={`${t.pid}-${t.index}`}
-                    className={`ludo-token ${canTap ? 'cursor-pointer' : 'pointer-events-none'}`}
+                    className={`ludo-token ${t.progress === BASE || t.progress >= HOME ? 'ludo-far' : ''} ${canTap ? 'cursor-pointer' : 'pointer-events-none'}`}
                     style={{ transform: `translate(${t.x}px, ${t.y}px)` }}
                     role={canTap ? 'button' : 'img'}
                     tabIndex={canTap ? 0 : undefined}
@@ -369,6 +450,7 @@ export default function LudoBoard({ view, me, send, room }) {
                         : undefined
                     }
                   >
+                    <g key={t.progress} className="ludo-hop">
                     {/* Hit area: ~43px across on a 360px phone. */}
                     {canTap && <circle r="0.9" fill="transparent" />}
                     {canTap && <circle r={tokenRadius + 0.14} className="fill-brass ludo-glow" />}
@@ -395,6 +477,7 @@ export default function LudoBoard({ view, me, send, room }) {
                         </text>
                       </g>
                     )}
+                    </g>
                   </g>
                 );
               })}
@@ -409,7 +492,7 @@ export default function LudoBoard({ view, me, send, room }) {
                   className="ludo-ready pointer-events-auto w-full h-full rounded-tile bg-surface border-2 border-brass shadow-lift flex flex-col items-center justify-center gap-[4%] hover:bg-surface-2 active:scale-95 transition"
                   aria-label={dieLabel}
                 >
-                  <Die key={view.rollCount} value={view.dice} rolling className="w-[58%] h-[58%]" label="" />
+                  <Die key={view.rollCount} value={view.dice} rolling={freshRoll} className="w-[58%] h-[58%]" label="" />
                   <span className="font-display font-black text-lacquer leading-none text-[clamp(0.6rem,3.2cqmin,1.15rem)] tracking-wide">
                     ROLL
                   </span>
@@ -423,7 +506,7 @@ export default function LudoBoard({ view, me, send, room }) {
                   <Die
                     key={view.rollCount}
                     value={view.dice}
-                    rolling
+                    rolling={freshRoll}
                     highlight={isMyTurn && phase === 'MOVE'}
                     className="w-[88%] h-[88%]"
                     label={view.dice ? `${ev?.playerId && phase === 'ROLL' ? `${nameOf(ev.playerId)} rolled` : 'Rolled'} ${view.dice}` : 'No roll yet'}

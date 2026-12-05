@@ -1,11 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import GameFrame from '../../components/GameFrame.jsx';
 import PlayerChip from '../../components/PlayerChip.jsx';
 import Scoreboard from '../../components/Scoreboard.jsx';
 import ResultModal, { ResultHeadline } from '../../components/ResultModal.jsx';
 import { BotThinking } from '../../components/BotBadge.jsx';
-import Die from '../../components/Die.jsx';
+import Die, { DIE_ROLL_MS } from '../../components/Die.jsx';
 import useGameAction from '../shared/useGameAction.js';
+import useFreshRoll from '../shared/useFreshRoll.js';
 
 const N = 10;
 const CELL = 100; // SVG user units per square
@@ -121,25 +122,36 @@ function Snake({ head, tail, tone }) {
 
 export default function SnakesLaddersBoard({ view, me, send, room }) {
   const { submitting, act } = useGameAction(send);
-  const [override, setOverride] = useState(null); // { pid, pos } while a pawn pauses at a snake/ladder
-  const [rolling, setRolling] = useState(false);
+  const rollingNow = useFreshRoll(view?.rollCount);
+  const [override, setOverride] = useState(null); // { pid, pos } while a pawn waits for the die or pauses at a snake/ladder
   const lastSeen = useRef(view?.rollCount ?? 0);
 
-  // Animate: show the pawn on the square it landed on, then slide along the snake or ladder.
-  useEffect(() => {
+  // Animate a roll: the pawn waits on its square while the die tumbles, moves
+  // to the square it landed on, then slides along any snake or ladder.
+  // Layout effect, so the new position never flashes before the hold applies.
+  useLayoutEffect(() => {
     if (!view) return undefined;
     if (view.rollCount === lastSeen.current) return undefined;
     lastSeen.current = view.rollCount;
     const lr = view.lastRoll;
-    setRolling(true);
-    const timers = [setTimeout(() => setRolling(false), 450)];
-    if (lr?.via) {
-      setOverride({ pid: lr.playerId, pos: Math.min(100, lr.from + lr.value) });
-      timers.push(setTimeout(() => setOverride(null), 650));
-    } else {
+    if (!lr) {
       setOverride(null);
+      return undefined;
     }
-    return () => timers.forEach(clearTimeout);
+    const pid = lr.playerId;
+    const landing = lr.via ? Math.min(100, lr.from + lr.value) : null;
+    setOverride({ pid, pos: lr.from });
+    const timers = [];
+    if (landing !== null) {
+      timers.push(setTimeout(() => setOverride({ pid, pos: landing }), DIE_ROLL_MS));
+      timers.push(setTimeout(() => setOverride(null), DIE_ROLL_MS + 650));
+    } else {
+      timers.push(setTimeout(() => setOverride(null), DIE_ROLL_MS));
+    }
+    return () => {
+      timers.forEach(clearTimeout);
+      setOverride(null);
+    };
   }, [view?.rollCount]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const order = view?.playerOrder ?? [];
@@ -361,12 +373,12 @@ export default function SnakesLaddersBoard({ view, me, send, room }) {
           <Die
             key={view.rollCount}
             value={lr?.value ?? null}
-            rolling={rolling}
+            rolling={!!lr}
             className="w-14 h-14"
             label={lr ? `Last roll: ${lr.value}` : 'No roll yet'}
           />
           <p className="flex-1 min-w-0 text-sm leading-snug text-ink line-clamp-2" aria-live="polite">
-            {lr ? describe(lr) : view.exactFinish ? 'Race to 100. An exact roll is needed to finish.' : 'Race to 100. Any roll that reaches it wins.'}
+            {lr ? (rollingNow ? 'Rolling…' : describe(lr)) : view.exactFinish ? 'Race to 100. An exact roll is needed to finish.' : 'Race to 100. Any roll that reaches it wins.'}
           </p>
           <button
             type="button"

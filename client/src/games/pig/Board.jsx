@@ -6,6 +6,7 @@ import ResultModal, { ResultHeadline } from '../../components/ResultModal.jsx';
 import { BotThinking } from '../../components/BotBadge.jsx';
 import Die from '../../components/Die.jsx';
 import useGameAction from '../shared/useGameAction.js';
+import useFreshRoll from '../shared/useFreshRoll.js';
 
 const SEAT_BG = ['bg-p1', 'bg-p2', 'bg-p3', 'bg-p4', 'bg-lacquer', 'bg-peacock'];
 const SEAT_FAINT = ['bg-p1/35', 'bg-p2/35', 'bg-p3/35', 'bg-p4/35', 'bg-lacquer/35', 'bg-peacock/35'];
@@ -51,6 +52,7 @@ function ProgressBar({ seat, banked, atStake, target, name }) {
 
 export default function PigBoard({ view, me, send, room }) {
   const { submitting, act: sendAction } = useGameAction(send);
+  const rollingNow = useFreshRoll(view?.lastRoll?.n);
 
   if (!view || !room) return null;
 
@@ -99,7 +101,9 @@ export default function PigBoard({ view, me, send, room }) {
   // ── What just happened (shown on the table) ───────────────────
   let caption = null;
   let captionTone = 'text-muted';
-  if (!freshTurn && lastRoll) {
+  if (rollingNow) {
+    caption = 'Rolling…';
+  } else if (!freshTurn && lastRoll) {
     caption = `${nameOf(lastRoll.playerId)} rolled a ${lastRoll.value}`;
   } else if (lastTurn) {
     const who = nameOf(lastTurn.playerId);
