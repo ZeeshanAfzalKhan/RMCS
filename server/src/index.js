@@ -5,7 +5,7 @@ import { Server } from 'socket.io';
 import cors from 'cors';
 import { fileURLToPath } from 'url';
 import { registerHandlers, armRestoredRooms } from './socketHandlers.js';
-import { loadRoomsFromFile, saveRoomsToFile, serializeRooms } from './roomManager.js';
+import { loadRoomsFromFile, saveRoomsToFile, saveRoomsToFileAsync, serializeRooms } from './roomManager.js';
 
 const PORT = process.env.PORT || 3000;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
@@ -19,6 +19,10 @@ app.get('/health', (_req, res) => res.json({ ok: true }));
 const httpServer = createServer(app);
 
 const io = new Server(httpServer, {
+  // Notice dead connections in ~15s instead of the 45s default, so the
+  // "waiting for X" state starts promptly.
+  pingInterval: 10_000,
+  pingTimeout: 5_000,
   cors: {
     origin: CLIENT_ORIGIN,
     methods: ['GET', 'POST'],
@@ -37,20 +41,31 @@ if (ROOMS_FILE) {
   if (restored.length) console.log(`[persist] Restored ${restored.length} room(s) from ${ROOMS_FILE}`);
 
   let lastSnapshot = null;
-  const snapshot = () => {
+  let writing = false;
+  // Periodic: async so a big snapshot never stalls live games; skipped while
+  // the previous write is still in flight or nothing changed.
+  const snapshot = async () => {
+    if (writing) return;
     try {
       const json = serializeRooms();
       if (json === lastSnapshot) return;
-      saveRoomsToFile(ROOMS_FILE, json);
+      writing = true;
+      await saveRoomsToFileAsync(ROOMS_FILE, json);
       lastSnapshot = json;
     } catch (err) {
       console.error('[persist] Snapshot failed:', err.message);
+    } finally {
+      writing = false;
     }
   };
   setInterval(snapshot, SNAPSHOT_INTERVAL_MS).unref();
 
   const shutdown = () => {
-    snapshot();
+    try {
+      saveRoomsToFile(ROOMS_FILE); // sync: the process exits right after
+    } catch (err) {
+      console.error('[persist] Final snapshot failed:', err.message);
+    }
     process.exit(0);
   };
   process.once('SIGINT', shutdown);

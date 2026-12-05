@@ -1,26 +1,33 @@
+import { createHash, randomBytes } from 'crypto';
+
 /**
  * Seeded randomness for game plugins.
  *
  * `handleAction` must be pure, so games that roll dice or shuffle mid-round keep
- * a uint32 `seed` in their (server-only) state and thread it through these
- * helpers: each call returns the value and the next seed to store. Never put
- * the seed in `viewFor` — anyone holding it could predict every future roll.
+ * a `seed` in their (server-only) state and thread it through these helpers:
+ * each call returns the value and the next seed to store. Never put the seed
+ * in `viewFor` — anyone holding it could predict every future roll.
  *
- * Tests can make a round reproducible by overwriting `state.seed`.
+ * The generator is a SHA-256 hash chain over a 256-bit secret seed. Revealed
+ * values (dice shown at a Liar's Dice reveal, flipped Memory cards) can't be
+ * used to recover the seed, unlike a small-state PRNG such as mulberry32
+ * whose 2^32 seeds can be brute-forced from a handful of outputs.
+ *
+ * Tests can make a round reproducible by overwriting `state.seed` with any
+ * number or string.
  */
 
-/** A fresh random seed for `init`. */
+/** A fresh, unguessable seed for `init` (64 hex chars). */
 export function newSeed() {
-  return Math.floor(Math.random() * 0x100000000) >>> 0;
+  return randomBytes(32).toString('hex');
 }
 
-/** One mulberry32 step: `{ value: [0, 1), seed }`. */
+const hash = (tag, seed) => createHash('sha256').update(`${tag}:${seed}`).digest();
+
+/** One step: `{ value: [0, 1), seed }`. */
 export function nextRandom(seed) {
-  const next = ((seed >>> 0) + 0x6d2b79f5) >>> 0;
-  let t = next;
-  t = Math.imul(t ^ (t >>> 15), t | 1);
-  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-  return { value: ((t ^ (t >>> 14)) >>> 0) / 4294967296, seed: next };
+  const value = hash('v', seed).readUIntBE(0, 6) / 2 ** 48;
+  return { value, seed: hash('n', seed).toString('hex') };
 }
 
 /** Integer in [0, n): `{ value, seed }`. */

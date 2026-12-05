@@ -155,8 +155,8 @@ export function currentActors(state) {
 
 /**
  * Per-player view (the same for everyone). Faces only for matched cards, the
- * card turned this turn and the pending mismatch. `seen` is the public log
- * of unmatched faces shown so far: bots use it, the UI never draws it.
+ * card turned this turn and the pending mismatch. The `seen` log is NOT
+ * included: it would hand humans perfect recall. Bots get it via botViewFor.
  */
 export function viewFor(state, _playerId) {
   if (!state) return null;
@@ -180,12 +180,20 @@ export function viewFor(state, _playerId) {
     mismatch: state.mismatch,
     lastEvent: state.lastEvent,
     pairs: state.pairs,
-    seen: state.seen,
     winners: state.winners,
     isTie: state.isTie,
     abortedReason: state.abortedReason,
     scores: Object.fromEntries(state.scores),
   };
+}
+
+/**
+ * The view a bot decides from: the public view plus `seen`, the log of
+ * unmatched faces shown so far (bots model memory from it). Server-only.
+ */
+export function botViewFor(state, botId) {
+  const view = viewFor(state, botId);
+  return view && { ...view, seen: state.seen };
 }
 
 export function isOver(state) {

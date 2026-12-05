@@ -121,7 +121,7 @@ describe('Ludo plugin', () => {
     assert.deepEqual(s.colors, { p1: 0, p2: 2 });
     assert.deepEqual(s.tokens.p1, [BASE, BASE, BASE, BASE]);
     assert.equal(s.phase, 'ROLL');
-    assert.equal(typeof s.seed, 'number');
+    assert.match(s.seed, /^[0-9a-f]{64}$/); // 256-bit secret seed
 
     const v = ludo.viewFor(s, 'p1');
     assert.equal(v.seed, undefined);

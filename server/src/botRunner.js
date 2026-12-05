@@ -6,10 +6,13 @@
  * Runtime-only fields on the room (never persisted):
  *   room.botTimer     – pending setTimeout handle, or null
  *   room.botTimerFor  – { state, botId } the pending timer was scheduled for
+ *   room.botFailures  – { state, count } consecutive failed bot moves on a state
+ *   room.botThinking  – { state, botId } while a worker computes a move
  */
 
 export const BOT_DELAY_MIN_MS = 600;
 export const BOT_DELAY_MAX_MS = 1200;
+export const MAX_BOT_FAILURES = 3;
 
 /** Human-like delay in [600, 1200] ms. */
 export function botDelay(rng = Math.random) {
@@ -48,6 +51,7 @@ export function cancelBotTurn(room) {
   if (room) {
     room.botTimer = null;
     room.botTimerFor = null;
+    room.botThinking = null;
   }
 }
 
@@ -59,41 +63,110 @@ export function cancelBotTurn(room) {
  * @param {object} room
  * @param {object} game plugin
  * @param {(room, botId, action) => {ok:boolean, error?:string}} applyAction
- * @param {{ rng?: () => number }} [opts]
+ * @param {{
+ *   rng?: () => number,
+ *   onStuck?: (room, botId) => void,
+ *   compute?: (game, view, botId, difficulty) => Promise<object>,
+ * }} [opts]
+ *   onStuck is called if the bot fails MAX_BOT_FAILURES times in a row on the
+ *   same state, so the caller can end the round instead of hanging forever.
+ *   compute runs the bot elsewhere (a worker thread) instead of calling
+ *   game.botAction on this thread; its result is re-checked against the
+ *   room's state before it is applied.
  * @returns {boolean} true if a bot turn is pending after the call
  */
-export function scheduleBotTurn(room, game, applyAction, { rng = Math.random } = {}) {
+export function scheduleBotTurn(room, game, applyAction, opts = {}) {
+  const { rng = Math.random, onStuck, compute } = opts;
   const bot = nextBotActor(room, game);
   if (!bot) {
     cancelBotTurn(room);
     return false;
   }
-  if (room.botTimer && room.botTimerFor?.state === room.gameState && room.botTimerFor?.botId === bot.id) {
-    return true;
+  const sameTurn = (t) => t?.state === room.gameState && t?.botId === bot.id;
+  if ((room.botTimer && sameTurn(room.botTimerFor)) || sameTurn(room.botThinking)) {
+    return true; // already waiting or already thinking about this exact turn
   }
   cancelBotTurn(room);
 
   const scheduledState = room.gameState;
+  /** Still the same state, still this bot's turn (not paused, not over)? */
+  const stillValid = () => {
+    if (room.gameState !== scheduledState) return false;
+    const current = nextBotActor(room, game);
+    return !!current && current.id === bot.id;
+  };
+
+  const finish = (action, error) => {
+    let result;
+    if (error) {
+      result = { ok: false, error: error?.stack || String(error) };
+    } else {
+      if (!stillValid()) return; // the game moved on while the bot was thinking
+      try {
+        result = action ? applyAction(room, bot.id, action) : { ok: false, error: 'Bot returned no move.' };
+      } catch (err) {
+        result = { ok: false, error: err?.stack || String(err) };
+      }
+    }
+    if (result?.ok) {
+      room.botFailures = null;
+      return;
+    }
+    if (!stillValid()) return;
+
+    // The state is unchanged, so nothing else will wake the bot: retry (bots
+    // are randomised, so a retry may pick a legal move), then give up loudly.
+    const count = (room.botFailures?.state === scheduledState ? room.botFailures.count : 0) + 1;
+    room.botFailures = { state: scheduledState, count };
+    console.error(`[bots] Move failed in room ${room.code} (attempt ${count}): ${result?.error}`);
+    if (count < MAX_BOT_FAILURES) {
+      scheduleBotTurn(room, game, applyAction, opts);
+    } else {
+      room.botFailures = null;
+      onStuck?.(room, bot.id);
+    }
+  };
+
   room.botTimerFor = { state: scheduledState, botId: bot.id };
   room.botTimer = setTimeout(() => {
     room.botTimer = null;
     room.botTimerFor = null;
-    // Re-validate: state must be unchanged and it must still be this bot's turn.
-    if (room.gameState !== scheduledState) return;
-    const current = nextBotActor(room, game);
-    if (!current || current.id !== bot.id) return;
+    if (!stillValid()) return;
+
+    let view;
+    try {
+      view = typeof game.botViewFor === 'function'
+        ? game.botViewFor(room.gameState, bot.id)
+        : game.viewFor(room.gameState, bot.id);
+    } catch (err) {
+      return finish(null, err);
+    }
+
+    if (compute) {
+      const thinking = { state: scheduledState, botId: bot.id };
+      room.botThinking = thinking;
+      Promise.resolve()
+        .then(() => compute(game, view, bot.id, bot.difficulty))
+        .then(
+          (action) => {
+            if (room.botThinking === thinking) room.botThinking = null;
+            finish(action);
+          },
+          (err) => {
+            if (room.botThinking === thinking) room.botThinking = null;
+            finish(null, err);
+          }
+        );
+      return;
+    }
 
     let action;
     try {
-      action = game.botAction(game.viewFor(room.gameState, bot.id), bot.id, bot.difficulty, rng);
+      action = game.botAction(view, bot.id, bot.difficulty, rng);
     } catch (err) {
-      console.error(`[bots] botAction threw in room ${room.code}:`, err);
-      return;
+      return finish(null, err);
     }
-    const result = applyAction(room, bot.id, action);
-    if (!result?.ok) {
-      console.error(`[bots] Move rejected in room ${room.code}: ${result?.error}`);
-    }
+    finish(action);
   }, botDelay(rng));
   return true;
 }

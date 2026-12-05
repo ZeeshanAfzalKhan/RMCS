@@ -1,12 +1,31 @@
 import fs from 'fs';
+import { randomBytes, timingSafeEqual } from 'crypto';
 import path from 'path';
 import { generateRoomCode } from './utils.js';
 import { v4 as uuidv4 } from 'uuid';
 import { getGame } from './games/index.js';
-import { cancelBotTurn } from './botRunner.js';
+import { cancelBotTurn, currentActorIds } from './botRunner.js';
 
 /** @type {Map<string, Room>} */
 const rooms = new Map();
+
+/**
+ * socketId → room codes it joined. A hint index so per-event lookups don't
+ * scan every room; entries are verified on read and pruned when stale.
+ * @type {Map<string, Set<string>>}
+ */
+const socketRooms = new Map();
+
+function indexSocket(socketId, code) {
+  if (!socketId) return;
+  if (!socketRooms.has(socketId)) socketRooms.set(socketId, new Set());
+  socketRooms.get(socketId).add(code);
+}
+
+/** Drop a socket from the index once it has disconnected. */
+export function forgetSocket(socketId) {
+  socketRooms.delete(socketId);
+}
 
 function defaultOptionsForGame(game) {
   const defaults = {};
@@ -30,6 +49,12 @@ function makeRoom(code, gameId, game) {
     options: defaultOptionsForGame(game),
     botTimer: null, // runtime-only (see botRunner.js)
     botTimerFor: null,
+    botFailures: null,
+    botThinking: null,
+    // Who the game is waiting on, and since when (ms). Lets the host spot a
+    // stalled turn and remove an idle player.
+    actorKey: '',
+    turnSince: null,
   };
 }
 
@@ -47,17 +72,27 @@ export function createRoom(gameId) {
   return room;
 }
 
-/** Add a player to the room. Returns { ok, error? } */
+/** A fresh secret that proves seat ownership on `room:rejoin`. Never broadcast. */
+export function newSessionToken() {
+  return randomBytes(24).toString('hex');
+}
+
+/**
+ * Add a player to the room. Returns { ok, error?, token? }. `token` is the
+ * seat's secret: only the joining client gets it, and rejoin requires it.
+ */
 export function addPlayer(room, playerId, socketId, name) {
   const game = getGame(room.gameId);
   const maxPlayers = game?.meta?.maxPlayers ?? 4;
 
   if (room.players.size >= maxPlayers) return { ok: false, error: 'Room is full.' };
   if (room.phase !== 'LOBBY') return { ok: false, error: 'Game already in progress.' };
+  if (room.players.has(playerId)) return { ok: false, error: 'Player already in this room.' };
   for (const p of room.players.values()) {
     if (p.name === name) return { ok: false, error: 'Name already taken in this room.' };
   }
   const isHost = room.players.size === 0;
+  const token = newSessionToken();
   room.players.set(playerId, {
     id: playerId,
     socketId,
@@ -66,30 +101,42 @@ export function addPlayer(room, playerId, socketId, name) {
     joinedAt: Date.now(),
     connected: true,
     disconnectTimer: null,
+    token,
   });
-  return { ok: true };
+  indexSocket(socketId, room.code);
+  return { ok: true, token };
 }
 
-/** Rejoin an existing player (reconnect scenario). */
-export function rejoinPlayer(room, playerId, socketId) {
-  const player = room.players.get(playerId);
-  if (!player) return { ok: false, error: 'Player not found in room.' };
+function tokenMatches(expected, given) {
+  if (typeof expected !== 'string' || typeof given !== 'string') return false;
+  const a = Buffer.from(expected);
+  const b = Buffer.from(given);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/**
+ * Rejoin an existing player (reconnect scenario). Player ids are public (they
+ * are in every room:state), so the seat's secret token must match too —
+ * otherwise anyone in the room could take over another seat and its view.
+ */
+export function rejoinPlayer(room, playerId, socketId, token, { onlyIfAway = false } = {}) {
+  const player = typeof playerId === 'string' ? room.players.get(playerId) : null;
+  if (!player || player.isBot || !tokenMatches(player.token, token)) {
+    return { ok: false, error: 'Player not found in room.' };
+  }
+  // A seat remembered from an earlier tab is only reclaimed if nobody is
+  // using it now: two open tabs must not keep stealing one seat.
+  if (onlyIfAway && player.connected) {
+    return { ok: false, inUse: true, error: 'That seat is open in another tab.' };
+  }
   if (player.disconnectTimer) {
     clearTimeout(player.disconnectTimer);
     player.disconnectTimer = null;
   }
   player.socketId = socketId;
   player.connected = true;
-
-  // Unpause only if all players are connected
-  let anyDisconnected = false;
-  for (const p of room.players.values()) {
-    if (!p.connected) {
-      anyDisconnected = true;
-      break;
-    }
-  }
-  if (!anyDisconnected) room.paused = false;
+  indexSocket(socketId, room.code);
+  updatePause(room);
 
   return { ok: true, player };
 }
@@ -103,6 +150,45 @@ export function markDisconnected(room, socketId) {
     }
   }
   return null;
+}
+
+/**
+ * Pause only when the game is actually waiting on someone who is away.
+ * Others keep playing while a disconnected player isn't needed. Games that
+ * don't say whose turn it is (no currentActors / turnPlayerId) fall back to
+ * pausing whenever anyone is away. Returns the new value.
+ */
+export function updatePause(room, game = getGame(room?.gameId)) {
+  if (!room) return false;
+  if (room.phase === 'LOBBY' || !room.gameState) {
+    room.paused = false;
+    return false;
+  }
+  const away = new Set([...room.players.values()].filter((p) => !p.isBot && !p.connected).map((p) => p.id));
+  let paused = false;
+  if (away.size) {
+    const actors = currentActorIds(game, room.gameState);
+    if (actors.length) {
+      // Simultaneous phases (placing fleets/grids): pause once only the away
+      // players are left to act.
+      paused = actors.every((id) => away.has(id));
+    } else {
+      paused = !(typeof game?.isOver === 'function' && game.isOver(room.gameState));
+    }
+  }
+  room.paused = paused;
+  if (paused) cancelBotTurn(room);
+  return paused;
+}
+
+/** Restart the turn clock when the set of players we're waiting on changes. */
+export function noteTurn(room, game = getGame(room?.gameId), now = Date.now()) {
+  const actors = room?.gameState ? currentActorIds(game, room.gameState) : [];
+  const key = actors.join(',');
+  if (key !== room.actorKey) {
+    room.actorKey = key;
+    room.turnSince = actors.length ? now : null;
+  }
 }
 
 /** Remove a player entirely. */
@@ -223,6 +309,8 @@ export function resetRoomToLobby(room) {
   room.phase = 'LOBBY';
   room.gameState = null;
   room.paused = false;
+  room.actorKey = '';
+  room.turnSince = null;
   cancelBotTurn(room);
 }
 
@@ -232,6 +320,11 @@ export function startRoomGame(room, game) {
   room.previousState = null;
   room.phase = 'PLAYING';
   room.paused = false;
+  noteTurn(room, game);
+}
+
+export function roomCount() {
+  return rooms.size;
 }
 
 export function getRoom(code) {
@@ -241,15 +334,14 @@ export function getRoom(code) {
 /** All rooms this socket is registered in (normally at most one). */
 export function getRoomsBySocketId(socketId) {
   const found = [];
-  if (!socketId) return found;
-  for (const room of rooms.values()) {
-    for (const p of room.players.values()) {
-      if (p.socketId === socketId) {
-        found.push(room);
-        break;
-      }
-    }
+  const codes = socketId ? socketRooms.get(socketId) : null;
+  if (!codes) return found;
+  for (const code of [...codes]) {
+    const room = rooms.get(code);
+    if (room && getPlayerBySocketId(room, socketId)) found.push(room);
+    else codes.delete(code); // left, removed, or the room is gone
   }
+  if (!codes.size) socketRooms.delete(socketId);
   return found;
 }
 
@@ -277,7 +369,12 @@ export function deleteRoom(code) {
   rooms.delete(code);
 }
 
-export function publicState(room) {
+/**
+ * What every client in the room may see. `gameMeta` (static per game, a few
+ * KB with options and bot config) is only sent when `full` — on join and
+ * rejoin; clients keep it across the lean per-move updates.
+ */
+export function publicState(room, { full = false } = {}) {
   const game = getGame(room.gameId);
   const scores = room.gameState?.scores ?? room.previousState?.scores;
 
@@ -301,11 +398,15 @@ export function publicState(room) {
   return {
     code: room.code,
     gameId: room.gameId,
-    gameMeta: game ? { ...game.meta } : null,
+    ...(full ? { gameMeta: game ? { ...game.meta } : null } : {}),
     phase: room.phase,
     paused: room.paused,
     options: { ...(room.options ?? {}) },
     players,
+    // Whose move it is (ids) and since when, measured as ms already waited so
+    // client clocks don't matter.
+    actors: room.gameState && game ? currentActorIds(game, room.gameState) : [],
+    waitingMs: room.turnSince ? Date.now() - room.turnSince : 0,
   };
 }
 
@@ -336,7 +437,7 @@ export function serializeRooms() {
       const { disconnectTimer: _timer, ...rest } = p;
       players.set(id, rest);
     }
-    const { botTimer: _bt, botTimerFor: _btf, ...roomRest } = room;
+    const { botTimer: _bt, botTimerFor: _btf, botFailures: _bf, botThinking: _bth, ...roomRest } = room;
     out.push({ ...roomRest, players });
   }
   return JSON.stringify({ version: 1, rooms: out }, replacer);
@@ -359,19 +460,27 @@ export function restoreRooms(json) {
     }
     if (![...raw.players.values()].some((p) => !p.isBot)) continue;
     const room = { ...makeRoom(raw.code, raw.gameId, getGame(raw.gameId)), ...raw };
-    room.paused = room.phase !== 'LOBBY';
+    updatePause(room);
     rooms.set(room.code, room);
     restored.push(room);
   }
   return restored;
 }
 
-/** Atomically write the snapshot to `filePath` (write temp file, then rename). */
+/** Atomically write the snapshot to `filePath` (write temp file, then rename). Sync: use at shutdown. */
 export function saveRoomsToFile(filePath, json = serializeRooms()) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const tmp = `${filePath}.tmp`;
   fs.writeFileSync(tmp, json);
   fs.renameSync(tmp, filePath);
+}
+
+/** Same, without blocking the event loop (periodic snapshots). */
+export async function saveRoomsToFileAsync(filePath, json = serializeRooms()) {
+  await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
+  const tmp = `${filePath}.tmp`;
+  await fs.promises.writeFile(tmp, json);
+  await fs.promises.rename(tmp, filePath);
 }
 
 /** Load rooms from `filePath` if it exists. Returns restored rooms ([] on missing/corrupt file). */

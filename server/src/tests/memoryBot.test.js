@@ -18,7 +18,7 @@ function playRound(seats, { seed = 1, pairs = 12, onAction } = {}) {
   while (s.phase !== 'RESULT') {
     assert.ok(guard++ < 2000, 'runaway game');
     const pid = memory.currentActors(s)[0];
-    const view = memory.viewFor(s, pid);
+    const view = memory.botViewFor(s, pid);
     const { result: action, ms } = cpuTimed(() => memory.botAction(view, pid, seats[pid], rng));
     assert.ok(ms < 200, `bot too slow (${ms} ms CPU)`);
     assert.ok(action, `${seats[pid]} returned no action`);
@@ -33,7 +33,7 @@ function playRound(seats, { seed = 1, pairs = 12, onAction } = {}) {
 /** p1-to-move view on the PAIRED deck with `seen` and optional first flip. */
 function viewWith(seen, flipped = []) {
   const s = { ...memory.init([{ id: 'p1' }, { id: 'p2' }], null, { pairs: 8 }), cards: PAIRED, seen, flipped };
-  return memory.viewFor(s, 'p1');
+  return memory.botViewFor(s, 'p1');
 }
 const entry = (index) => ({ index, face: PAIRED[index] });
 

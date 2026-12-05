@@ -20,9 +20,21 @@ import {
   hasHuman,
   addBot,
   removeBot,
+  updatePause,
+  noteTurn,
+  forgetSocket,
+  roomCount,
 } from './roomManager.js';
-import { scheduleBotTurn, cancelBotTurn } from './botRunner.js';
+import { scheduleBotTurn } from './botRunner.js';
+import { botPoolEnabled, computeBotAction } from './botPool.js';
 import { validateName, validateRoomCode } from './utils.js';
+import {
+  eventLimiter,
+  createRoomLimiter,
+  failedJoinLimiter,
+  clientIp,
+  MAX_ROOMS,
+} from './rateLimit.js';
 
 const DISCONNECT_TIMEOUT_MS = 60_000;
 
@@ -69,14 +81,33 @@ function emitGameViews(io, room, game) {
 /** Schedule (or cancel) the next bot move for this room. */
 function scheduleBots(io, room) {
   const game = getGame(room.gameId);
-  scheduleBotTurn(room, game, (r, botId, action) => applyAction(io, r, botId, action));
+  scheduleBotTurn(room, game, (r, botId, action) => applyAction(io, r, botId, action), {
+    // Bot searches run in worker threads so a hard bot can't stall other rooms.
+    compute: botPoolEnabled()
+      ? (g, view, botId, difficulty) => computeBotAction(g.meta.id, view, botId, difficulty)
+      : undefined,
+    // A bot that keeps failing would otherwise leave everyone waiting forever.
+    onStuck: (r, botId) => {
+      const bot = r.players.get(botId);
+      resetRoomToLobby(r);
+      io.to(r.code).emit('notice', {
+        level: 'warning',
+        code: 'BOT_STUCK',
+        message: `${bot?.name ?? 'A bot'} couldn't find a move. Round cancelled — back to the lobby.`,
+      });
+      io.to(r.code).emit('room:state', publicState(r));
+      emitGameViews(io, r, game);
+    },
+  });
 }
 
 /**
  * Validate and apply one game action for `playerId` (human or bot), then
  * broadcast. Humans and bots share this exact path. Returns { ok, error? }.
  */
-function applyAction(io, room, playerId, { type, payload } = {}) {
+function applyAction(io, room, playerId, action) {
+  const { type, payload } = action ?? {};
+  if (typeof type !== 'string') return { ok: false, error: 'Invalid action.' };
   if (room.phase !== 'PLAYING' || !room.gameState) {
     return { ok: false, error: 'Game is not active.' };
   }
@@ -90,29 +121,76 @@ function applyAction(io, room, playerId, { type, payload } = {}) {
   if (result?.error) return { ok: false, error: result.error };
 
   room.gameState = result.state;
+  noteTurn(room, game);
+  updatePause(room, game);
   io.to(room.code).emit('room:state', publicState(room));
   emitGameViews(io, room, game);
   return { ok: true };
 }
 
 export function registerHandlers(io, socket) {
+  /**
+   * Register a handler that can't take the server down. socket.io runs
+   * listeners without a try/catch, so one throw (e.g. a `null` payload hitting
+   * a destructuring default) would otherwise crash the process and every room.
+   * Payloads that aren't objects become `{}`; the ack fires at most once.
+   */
+  const limiter = eventLimiter();
+  const ip = clientIp(socket);
+  /** Count a failed join/rejoin; false once this IP has failed too often. */
+  const noteFailedJoin = () => failedJoinLimiter.take(ip);
+  const tooManyFailedJoins = () => !failedJoinLimiter.has(ip);
+
+  const handle = (event, fn) =>
+    socket.on(event, (data, ack) => {
+      // Flood guard. `disconnect` is never limited: cleanup must always run.
+      if (event !== 'disconnect' && !limiter.take(socket.id)) {
+        if (typeof ack === 'function') ack({ ok: false, error: 'Too many requests. Please slow down.' });
+        return;
+      }
+      let acked = false;
+      const reply =
+        typeof ack === 'function'
+          ? (res) => {
+              if (acked) return;
+              acked = true;
+              ack(res);
+            }
+          : undefined;
+      const args = data !== null && typeof data === 'object' ? data : {};
+      try {
+        fn(args, reply);
+      } catch (err) {
+        console.error(`[socket] '${event}' handler failed:`, err);
+        reply?.({ ok: false, error: 'Something went wrong on the server. Please try again.' });
+      }
+    });
+
   // ─── games:list ────────────────────────────────────────────────
-  socket.on('games:list', (_, ack) => {
+  handle('games:list', (_, ack) => {
     if (typeof ack === 'function') {
       ack({ ok: true, games: listGames() });
     }
   });
 
   // ─── room:create ───────────────────────────────────────────────
-  socket.on('room:create', ({ name, gameId, playerId: existingId } = {}, ack) => {
+  handle('room:create', ({ name, gameId } = {}, ack) => {
     if (typeof ack !== 'function') return;
     const nameResult = validateName(name);
     if (!nameResult.ok) return ack({ ok: false, error: nameResult.message });
 
     const game = getGame(gameId);
     if (!game) return ack({ ok: false, error: 'Unknown game.' });
+    if (roomCount() >= MAX_ROOMS) {
+      return ack({ ok: false, error: 'The parlour is full right now. Please try again in a few minutes.' });
+    }
+    if (!createRoomLimiter.take(ip)) {
+      return ack({ ok: false, error: "You've opened a lot of rooms. Wait a minute, then try again." });
+    }
 
-    const playerId = existingId || uuidv4();
+    // Always server-issued: a client-chosen id could collide with (and
+    // overwrite) someone else's seat.
+    const playerId = uuidv4();
     const room = createRoom(gameId);
 
     const result = addPlayer(room, playerId, socket.id, nameResult.name);
@@ -123,41 +201,54 @@ export function registerHandlers(io, socket) {
 
     leaveOtherRooms(io, socket, room);
     socket.join(room.code);
-    io.to(room.code).emit('room:state', publicState(room));
-    ack({ ok: true, roomCode: room.code, gameId: room.gameId, playerId });
+    io.to(room.code).emit('room:state', publicState(room, { full: true }));
+    ack({ ok: true, roomCode: room.code, gameId: room.gameId, playerId, token: result.token });
   });
 
   // ─── room:join ─────────────────────────────────────────────────
-  socket.on('room:join', ({ name, roomCode, playerId: existingId } = {}, ack) => {
+  handle('room:join', ({ name, roomCode } = {}, ack) => {
     if (typeof ack !== 'function') return;
     const nameResult = validateName(name);
     if (!nameResult.ok) return ack({ ok: false, error: nameResult.message });
 
     const code = typeof roomCode === 'string' ? roomCode.toUpperCase() : '';
     if (!validateRoomCode(code)) return ack({ ok: false, error: 'Invalid room code format.' });
+    if (tooManyFailedJoins()) return ack({ ok: false, error: 'Too many wrong room codes. Wait a moment, then try again.' });
 
     const room = getRoom(code);
-    if (!room) return ack({ ok: false, error: 'Room not found.' });
+    if (!room) {
+      noteFailedJoin();
+      return ack({ ok: false, error: 'Room not found.' });
+    }
 
-    const playerId = existingId || uuidv4();
+    // Always server-issued: a client-chosen id could collide with (and
+    // overwrite) someone else's seat.
+    const playerId = uuidv4();
     const result = addPlayer(room, playerId, socket.id, nameResult.name);
     if (!result.ok) return ack({ ok: false, error: result.error });
 
     leaveOtherRooms(io, socket, room);
     socket.join(code);
-    io.to(code).emit('room:state', publicState(room));
-    ack({ ok: true, roomCode: code, gameId: room.gameId, playerId });
+    io.to(code).emit('room:state', publicState(room, { full: true }));
+    ack({ ok: true, roomCode: code, gameId: room.gameId, playerId, token: result.token });
   });
 
   // ─── room:rejoin ───────────────────────────────────────────────
-  socket.on('room:rejoin', ({ roomCode, playerId } = {}, ack) => {
+  handle('room:rejoin', ({ roomCode, playerId, token, onlyIfAway } = {}, ack) => {
     if (typeof ack !== 'function') return;
     const code = typeof roomCode === 'string' ? roomCode.toUpperCase() : '';
+    if (tooManyFailedJoins()) return ack({ ok: false, error: 'Too many attempts. Wait a moment, then try again.' });
     const room = getRoom(code);
-    if (!room) return ack({ ok: false, error: 'Room not found.' });
+    if (!room) {
+      noteFailedJoin();
+      return ack({ ok: false, error: 'Room not found.' });
+    }
 
-    const result = rejoinPlayer(room, playerId, socket.id);
-    if (!result.ok) return ack({ ok: false, error: result.error });
+    const result = rejoinPlayer(room, playerId, socket.id, token, { onlyIfAway: onlyIfAway === true });
+    if (!result.ok) {
+      if (!result.inUse) noteFailedJoin(); // a wrong token counts as a guess
+      return ack({ ok: false, error: result.error, inUse: !!result.inUse });
+    }
 
     const player = result.player;
     const game = getGame(room.gameId);
@@ -165,7 +256,8 @@ export function registerHandlers(io, socket) {
     socket.join(code);
 
     io.to(code).emit('player:reconnected', { playerId, name: player.name });
-    io.to(code).emit('room:state', publicState(room));
+    io.to(socket.id).emit('room:state', publicState(room, { full: true }));
+    socket.to(code).emit('room:state', publicState(room));
 
     if (room.gameState && game) {
       io.to(socket.id).emit('game:view', game.viewFor(room.gameState, playerId));
@@ -177,7 +269,7 @@ export function registerHandlers(io, socket) {
   });
 
   // ─── room:options ──────────────────────────────────────────────
-  socket.on('room:options', (patch = {}, ack) => {
+  handle('room:options', (patch = {}, ack) => {
     if (typeof ack !== 'function') return;
     const room = getRoomBySocketId(socket.id);
     if (!room) return ack({ ok: false, error: 'Not in a room.' });
@@ -193,7 +285,7 @@ export function registerHandlers(io, socket) {
   });
 
   // ─── room:addBot ───────────────────────────────────────────────
-  socket.on('room:addBot', ({ difficulty } = {}, ack) => {
+  handle('room:addBot', ({ difficulty } = {}, ack) => {
     if (typeof ack !== 'function') return;
     const room = getRoomBySocketId(socket.id);
     if (!room) return ack({ ok: false, error: 'Not in a room.' });
@@ -208,7 +300,7 @@ export function registerHandlers(io, socket) {
   });
 
   // ─── room:removeBot ────────────────────────────────────────────
-  socket.on('room:removeBot', ({ botId } = {}, ack) => {
+  handle('room:removeBot', ({ botId } = {}, ack) => {
     if (typeof ack !== 'function') return;
     const room = getRoomBySocketId(socket.id);
     if (!room) return ack({ ok: false, error: 'Not in a room.' });
@@ -223,7 +315,7 @@ export function registerHandlers(io, socket) {
   });
 
   // ─── game:start ────────────────────────────────────────────────
-  socket.on('game:start', (_, ack) => {
+  handle('game:start', (_, ack) => {
     if (typeof ack !== 'function') return;
     const room = getRoomBySocketId(socket.id);
     if (!room) return ack({ ok: false, error: 'Not in a room.' });
@@ -249,7 +341,7 @@ export function registerHandlers(io, socket) {
   });
 
   // ─── game:action ───────────────────────────────────────────────
-  socket.on('game:action', ({ type, payload } = {}, ack) => {
+  handle('game:action', ({ type, payload } = {}, ack) => {
     if (typeof ack !== 'function') return;
     const room = getRoomBySocketId(socket.id);
     if (!room) return ack({ ok: false, error: 'Not in a room.' });
@@ -261,7 +353,7 @@ export function registerHandlers(io, socket) {
   });
 
   // ─── round:next ────────────────────────────────────────────────
-  socket.on('round:next', (_, ack) => {
+  handle('round:next', (_, ack) => {
     if (typeof ack !== 'function') return;
     const room = getRoomBySocketId(socket.id);
     if (!room) return ack({ ok: false, error: 'Not in a room.' });
@@ -277,25 +369,66 @@ export function registerHandlers(io, socket) {
     if (typeof game.isOver === 'function' && !game.isOver(room.gameState)) {
       return ack({ ok: false, error: 'Round not finished yet.' });
     }
+    // Players may have left during the round: games assume at least minPlayers.
+    if (room.players.size < game.meta.minPlayers) {
+      return ack({
+        ok: false,
+        error: `Need at least ${game.meta.minPlayers} players for another round. Invite someone or add a bot from the lobby.`,
+      });
+    }
+    if ([...room.players.values()].some((p) => !p.connected)) {
+      return ack({ ok: false, error: 'Wait for everyone to reconnect before starting the next round.' });
+    }
 
     room.gameState = game.init(getPlayerList(room), room.gameState, room.options);
     room.paused = false;
+    noteTurn(room, game);
 
     io.to(room.code).emit('room:state', publicState(room));
     emitGameViews(io, room, game);
     ack({ ok: true });
   });
 
+  // ─── room:kick ─────────────────────────────────────────────────
+  // Host removes a player: someone idle on their turn, gone for good, or
+  // unwelcome. In a game it is handled exactly like that player leaving.
+  handle('room:kick', ({ playerId } = {}, ack) => {
+    if (typeof ack !== 'function') return;
+    const room = getRoomBySocketId(socket.id);
+    if (!room) return ack({ ok: false, error: 'Not in a room.' });
+    const host = getPlayerBySocketId(room, socket.id);
+    if (!host?.isHost) return ack({ ok: false, error: 'Only the host can remove players.' });
+    const target = typeof playerId === 'string' ? room.players.get(playerId) : null;
+    if (!target) return ack({ ok: false, error: 'Player not found.' });
+    if (target.id === host.id) return ack({ ok: false, error: "You can't remove yourself. Use Leave instead." });
+    if (target.isBot) {
+      if (room.phase !== 'LOBBY') return ack({ ok: false, error: 'Bots never stall a game.' });
+      removeBot(room, host.id, target.id);
+      io.to(room.code).emit('room:state', publicState(room));
+      return ack({ ok: true });
+    }
+
+    if (target.socketId) {
+      io.to(target.socketId).emit('room:kicked', { roomCode: room.code });
+      io.sockets?.sockets?.get(target.socketId)?.leave(room.code);
+    }
+    io.to(room.code).emit('notice', { level: 'info', message: `${host.name} removed ${target.name} from the room.` });
+    target.connected = false;
+    cleanupPlayer(io, room, target, room.code);
+    ack({ ok: true });
+  });
+
   // ─── room:leave ────────────────────────────────────────────────
-  socket.on('room:leave', (_, ack) => {
+  handle('room:leave', (_, ack) => {
     const room = getRoomBySocketId(socket.id);
     if (room) leaveRoom(io, socket, room, true);
     if (typeof ack === 'function') ack({ ok: true });
   });
 
   // ─── disconnect ────────────────────────────────────────────────
-  socket.on('disconnect', () => {
+  handle('disconnect', () => {
     for (const room of getRoomsBySocketId(socket.id)) leaveRoom(io, socket, room, false);
+    forgetSocket(socket.id);
   });
 }
 
@@ -311,11 +444,9 @@ function leaveRoom(io, socket, room, permanent) {
     return;
   }
 
-  // Temporary disconnect: give 60s grace
-  if (room.phase !== 'LOBBY') {
-    room.paused = true;
-    cancelBotTurn(room); // bot turns pause with the room
-  }
+  // Temporary disconnect: give 60s grace. The game only pauses if it is
+  // waiting on this player; everyone else plays on meanwhile.
+  updatePause(room);
 
   io.to(code).emit('player:disconnected', {
     playerId: player.id,
@@ -363,15 +494,10 @@ function cleanupPlayer(io, room, player, code) {
 
     if (outcome?.action === 'CONTINUE') {
       room.gameState = outcome.state ?? room.gameState;
-      let anyDisconnected = false;
-      for (const p of room.players.values()) {
-        if (!p.connected) {
-          anyDisconnected = true;
-          break;
-        }
-      }
-      room.paused = anyDisconnected;
-      io.to(code).emit('error', {
+      noteTurn(room, game);
+      updatePause(room, game);
+      io.to(code).emit('notice', {
+        level: 'warning',
         code: outcome.code || 'PLAYER_LEFT',
         message: `${player.name} ${outcome.messageSuffix || 'left the game.'}`,
       });
@@ -383,7 +509,9 @@ function cleanupPlayer(io, room, player, code) {
     if (outcome?.action === 'END_MATCH') {
       room.gameState = outcome.state ?? room.gameState;
       room.paused = false;
-      io.to(code).emit('error', {
+      noteTurn(room, game);
+      io.to(code).emit('notice', {
+        level: 'warning',
         code: outcome.code || 'PLAYER_LEFT',
         message: `${player.name} ${outcome.messageSuffix || 'left the game. Match ended.'}`,
       });
@@ -394,7 +522,8 @@ function cleanupPlayer(io, room, player, code) {
 
     // Default: RETURN_TO_LOBBY
     resetRoomToLobby(room);
-    io.to(code).emit('error', {
+    io.to(code).emit('notice', {
+      level: 'warning',
       code: outcome?.code || 'PLAYER_LEFT',
       message: `${player.name} ${outcome?.messageSuffix || 'left the game. Round cancelled. Returning to lobby.'}`,
     });

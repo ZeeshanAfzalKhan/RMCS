@@ -4,6 +4,7 @@ import {
   botDelay,
   BOT_DELAY_MIN_MS,
   BOT_DELAY_MAX_MS,
+  MAX_BOT_FAILURES,
   currentActorIds,
   nextBotActor,
   scheduleBotTurn,
@@ -243,6 +244,65 @@ describe('bot scheduler (fake timers)', () => {
     errSpy.mock.restore();
     assert.equal(calls.length, 1);
     assert.equal(room.gameState.n, 0);
+  });
+
+  it('a bot that keeps failing is retried, then reported stuck instead of hanging', () => {
+    const game = makeStubGame({ botAction: () => ({ type: 'cheat' }) });
+    const { room, bot } = makeStubRoom(game, { humanFirst: false });
+    const calls = [];
+    const stuck = [];
+    const errSpy = mock.method(console, 'error', () => {});
+    scheduleBotTurn(room, game, makeApplier(game, calls), { onStuck: (r, id) => stuck.push(id) });
+    for (let i = 0; i < MAX_BOT_FAILURES + 2; i++) mock.timers.tick(BOT_DELAY_MAX_MS);
+    errSpy.mock.restore();
+    assert.equal(calls.length, MAX_BOT_FAILURES);
+    assert.deepEqual(stuck, [bot.id]);
+    assert.equal(room.botTimer, null);
+  });
+
+  it('async compute (worker path): the move is applied once it resolves', async () => {
+    const game = makeStubGame();
+    const { room } = makeStubRoom(game, { humanFirst: false });
+    let resolveMove;
+    const compute = () => new Promise((r) => (resolveMove = r));
+    scheduleBotTurn(room, game, makeApplier(game, []), { compute });
+    mock.timers.tick(BOT_DELAY_MAX_MS);
+    await new Promise((r) => setImmediate(r)); // compute() starts on a microtask
+    // Thinking: a re-schedule for the same turn must not start a second search.
+    assert.equal(scheduleBotTurn(room, game, makeApplier(game, []), { compute }), true);
+    resolveMove({ type: 'inc', payload: {} });
+    await new Promise((r) => setImmediate(r));
+    assert.equal(room.gameState.n, 1);
+  });
+
+  it('async compute: a stale result (state moved on meanwhile) is dropped', async () => {
+    const game = makeStubGame();
+    const { room } = makeStubRoom(game, { humanFirst: false });
+    let resolveMove;
+    scheduleBotTurn(room, game, makeApplier(game, []), { compute: () => new Promise((r) => (resolveMove = r)) });
+    mock.timers.tick(BOT_DELAY_MAX_MS);
+    await new Promise((r) => setImmediate(r)); // compute() starts on a microtask
+    room.paused = true; // e.g. the bot's opponent dropped while it was thinking
+    resolveMove({ type: 'inc', payload: {} });
+    await new Promise((r) => setImmediate(r));
+    assert.equal(room.gameState.n, 0);
+  });
+
+  it('a bot whose botAction throws is retried too (no frozen game)', () => {
+    let n = 0;
+    const game = makeStubGame({
+      botAction: () => {
+        if (n++ === 0) throw new Error('boom');
+        return { type: 'inc', payload: {} };
+      },
+    });
+    const { room } = makeStubRoom(game, { humanFirst: false });
+    const errSpy = mock.method(console, 'error', () => {});
+    scheduleBotTurn(room, game, makeApplier(game, []));
+    mock.timers.tick(BOT_DELAY_MAX_MS);
+    mock.timers.tick(BOT_DELAY_MAX_MS);
+    errSpy.mock.restore();
+    assert.equal(room.gameState.n, 1);
   });
 });
 
