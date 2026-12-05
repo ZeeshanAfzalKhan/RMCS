@@ -57,6 +57,39 @@ function Reveal({ reveal, nameOf, compact = false }) {
   );
 }
 
+const FACE_ONE = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
+const FACE_MANY = ['', 'ones', 'twos', 'threes', 'fours', 'fives', 'sixes'];
+/** "4 fives", "1 six". */
+const bidWords = (bid) => `${bid.quantity} ${(bid.quantity === 1 ? FACE_ONE : FACE_MANY)[bid.face]}`;
+
+/**
+ * The latest bid or call for the screen-reader move log: one sentence plus a
+ * key that changes per event. Only public information (bids, the reveal).
+ */
+function describeLastEvent(view, me, nameOf) {
+  const history = view.bidHistory ?? [];
+  const reveal = view.lastReveal;
+  if (history.length > 0) {
+    const bid = history[history.length - 1];
+    return {
+      text: `${nameOf(bid.playerId)} ${history.length === 1 ? 'opened with' : 'bid'} ${bidWords(bid)}.`,
+      key: `bid-${view.roundNumber}-${view.hand}-${history.length}`,
+    };
+  }
+  if (!reveal) return { text: '', key: null };
+  const { bid, actual, callerId, loserId, eliminatedId } = reveal;
+  const loserIsMe = loserId === me?.id;
+  const lost = eliminatedId
+    ? `${nameOf(loserId)} lost ${loserIsMe ? 'your' : 'their'} last die and ${loserIsMe ? 'are' : 'is'} out`
+    : `${nameOf(loserId)} ${loserIsMe ? 'lose' : 'loses'} a die`;
+  return {
+    text: `${nameOf(callerId)} called liar on ${bid.playerId === me?.id ? 'your' : `${nameOf(bid.playerId)}'s`} bid of ${bidWords(bid)}: there ${
+      actual === 1 ? 'was' : 'were'
+    } ${actual}, so the bid ${actual >= bid.quantity ? 'held' : 'failed'}; ${lost}.`,
+    key: `call-${view.roundNumber}-${reveal.hand}`,
+  };
+}
+
 export default function LiarsDiceBoard({ view, me, send, room }) {
   const { submitting, act } = useGameAction(send);
   const [quantity, setQuantity] = useState(1);
@@ -166,9 +199,20 @@ export default function LiarsDiceBoard({ view, me, send, room }) {
   );
 
   const history = view.bidHistory ?? [];
+  const { text: announce, key: announceKey } = describeLastEvent(view, me, nameOf);
 
   return (
-    <GameFrame room={room} status={status} tone={tone} round={view.roundNumber} rail={rail} overlay={overlay} fill>
+    <GameFrame
+      room={room}
+      status={status}
+      tone={tone}
+      round={view.roundNumber}
+      rail={rail}
+      overlay={overlay}
+      fill
+      announce={announce}
+      announceKey={announceKey}
+    >
       <div className="w-full h-full max-w-2xl mx-auto flex flex-col gap-2 min-h-0">
         {/* Current bid */}
         <div className="flex items-center justify-between gap-3 panel px-3 py-2">

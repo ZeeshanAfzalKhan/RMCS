@@ -95,6 +95,37 @@ const STYLES = `
 }
 `;
 
+/**
+ * The latest card turn for the screen-reader move log: one sentence plus a
+ * key that changes per flip. Only faces this view already shows are named.
+ */
+function describeLastEvent(view, me, nameOf) {
+  const flipped = view.flipped ?? [];
+  const ev = view.lastEvent;
+  const pairsFound = Object.keys(view.matched ?? {}).length / 2;
+  if (view.phase === 'PLAYING' && flipped.length === 1) {
+    const i = flipped[0];
+    return {
+      text: `${nameOf(view.turnPlayerId)} turned card ${i + 1}: ${motif(view.faces[i]).name}.`,
+      key: `flip-${view.roundNumber}-${pairsFound}-${view.turnPlayerId}-${i}`,
+    };
+  }
+  if (!ev) return { text: '', key: null };
+  const [a, b] = ev.indices;
+  const who = nameOf(ev.playerId);
+  const mine = ev.playerId === me?.id;
+  let text;
+  if (ev.type === 'match') {
+    text = `${who} turned card ${b + 1}: ${motif(view.faces[b]).name}, a match with card ${a + 1}${
+      view.phase === 'PLAYING' ? `; ${mine ? 'go' : 'goes'} again` : ''
+    }.`;
+  } else {
+    const faceB = view.mismatch?.faces?.[1] ?? view.faces[b];
+    text = `${who} turned card ${b + 1}: ${motif(faceB).name}, no match with card ${a + 1}.`;
+  }
+  return { text, key: `${ev.type}-${view.roundNumber}-${pairsFound}-${ev.playerId}-${a}-${b}` };
+}
+
 export default function MemoryBoard({ view, me, send, room }) {
   const { submitting, act } = useGameAction(send);
 
@@ -116,6 +147,7 @@ export default function MemoryBoard({ view, me, send, room }) {
 
   const ev = view.lastEvent;
   const matchedCount = Object.keys(matched).length / 2;
+  const { text: announce, key: announceKey } = describeLastEvent(view, me, nameOf);
 
   // ── Status line ────────────────────────────────────────────────
   let status = '';
@@ -201,7 +233,16 @@ export default function MemoryBoard({ view, me, send, room }) {
 
   // ── Table ──────────────────────────────────────────────────────
   return (
-    <GameFrame room={room} status={status} tone={tone} round={view.roundNumber} rail={rail} overlay={overlay}>
+    <GameFrame
+      room={room}
+      status={status}
+      tone={tone}
+      round={view.roundNumber}
+      rail={rail}
+      overlay={overlay}
+      announce={announce}
+      announceKey={announceKey}
+    >
       <style>{STYLES}</style>
       <div className="w-full h-full grid place-items-center p-1">
         <div

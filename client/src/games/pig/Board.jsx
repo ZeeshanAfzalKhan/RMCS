@@ -140,6 +140,18 @@ export default function PigBoard({ view, me, send, room }) {
   const LOG_TONE = { bust: 'bg-danger', hold: 'bg-success', win: 'bg-brass', left: 'bg-muted' };
   const log = [...(view.log ?? [])].reverse();
 
+  // ── Screen-reader narration: the latest roll, or how the turn ended ──
+  let announce = '';
+  let announceKey = null;
+  const latestLog = log[0];
+  if (!freshTurn && lastRoll) {
+    announce = `${nameOf(lastRoll.playerId)} rolled a ${lastRoll.value}; ${turnTotal} at stake.`;
+    announceKey = `${view.roundNumber}-roll-${lastRoll.n}`;
+  } else if (latestLog) {
+    announce = `${logText(latestLog)}.`;
+    announceKey = `${view.roundNumber}-log-${latestLog.seq}`;
+  }
+
   // ── Rail ──────────────────────────────────────────────────────
   const rail = view.playerOrder.map((pid) => {
     const p = room.players.find((x) => x.id === pid) ?? { id: pid, name: 'Player' };
@@ -178,6 +190,8 @@ export default function PigBoard({ view, me, send, room }) {
       round={view.roundNumber}
       rail={rail}
       fill
+      announce={announce}
+      announceKey={announceKey}
       overlay={
         <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} revealDelayMs={view.abortedReason ? 0 : undefined} rematchLabel="Next Round">
           <ResultHeadline

@@ -58,6 +58,24 @@ function squareName(idx) {
   return `${COLS[idx % SIZE]}${Math.floor(idx / SIZE) + 1}`;
 }
 
+/** One sentence about the latest placement, for the screen-reader move log. */
+function describeLastMove(view, nameOf) {
+  const idx = view.lastMove;
+  if (idx == null) return '';
+  const color = view.board[idx];
+  const mover = Object.keys(view.colors || {}).find((pid) => view.colors[pid] === color);
+  const n = view.lastFlipped?.length ?? 0;
+  let text = `${nameOf(mover)} placed a ${DISC[color]?.name.toLowerCase() ?? ''} disc on ${squareName(idx)} and flipped ${n} ${n === 1 ? 'disc' : 'discs'}`;
+  if (view.phase === 'PLAYING' && view.passed) text += `; ${nameOf(view.passed)} had no move and passed`;
+  else if (view.phase === 'RESULT' && !view.abortedReason) {
+    const c = view.counts || { B: 0, W: 0 };
+    text += view.isDraw
+      ? `; game over, a draw ${c.B}–${c.W}`
+      : `; game over, ${nameOf(view.winnerId)} won ${Math.max(c.B, c.W)}–${Math.min(c.B, c.W)}`;
+  }
+  return `${text}.`;
+}
+
 export default function ReversiBoard({ view, me, send, room }) {
   const { submitting, act } = useGameAction(send);
   const [hover, setHover] = useState(null);
@@ -143,6 +161,9 @@ export default function ReversiBoard({ view, me, send, room }) {
   });
 
   const rows = Array.from({ length: SIZE }, (_, r) => Array.from({ length: SIZE }, (_, c) => r * SIZE + c));
+  const announce = describeLastMove(view, nameOf);
+  // Every placement adds exactly one disc, so the disc total counts moves.
+  const announceKey = view.lastMove != null ? `${view.roundNumber}-${counts.B + counts.W}` : null;
 
   return (
     <GameFrame
@@ -151,6 +172,8 @@ export default function ReversiBoard({ view, me, send, room }) {
       tone={tone}
       round={view.roundNumber}
       rail={rail}
+      announce={announce}
+      announceKey={announceKey}
       overlay={
         <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} revealDelayMs={view.abortedReason ? 0 : undefined} rematchLabel="Rematch">
           <ResultHeadline

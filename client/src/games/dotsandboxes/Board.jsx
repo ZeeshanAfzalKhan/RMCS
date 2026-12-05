@@ -36,6 +36,20 @@ const PADDING = 26;
 const CELL = 56;
 const HIT_WIDTH = 48; // wide enough to tap on an 8×8 board on a phone
 
+/** One sentence about the latest line, for the screen-reader move log. */
+function describeLastMove(view, me, playerMap) {
+  const last = view.lastMove;
+  if (!last) return '';
+  const who = last.playerId === me?.id ? 'You' : playerMap.get(last.playerId)?.name || 'Player';
+  let text = `${who} drew the ${last.orientation === 'h' ? 'horizontal' : 'vertical'} line at row ${last.row + 1}, column ${last.col + 1}`;
+  const boxes = last.completedBoxes?.length ?? 0;
+  if (boxes > 0) {
+    text += ` and completed ${boxes === 1 ? 'a box' : `${boxes} boxes`}`;
+    if (view.phase === 'PLAYING' && view.status === 'PLAYING') text += `, ${last.playerId === me?.id ? 'go' : 'goes'} again`;
+  }
+  return `${text}.`;
+}
+
 export default function DotsAndBoxesBoard({ view, me, send, room }) {
   const { submitting, act } = useGameAction(send);
   const [hoveredEdge, setHoveredEdge] = useState(null);
@@ -107,6 +121,9 @@ export default function DotsAndBoxesBoard({ view, me, send, room }) {
   }
 
   const lastMove = view.lastMove;
+  const announce = describeLastMove(view, me, playerMap);
+  // Each line can only be drawn once per round.
+  const announceKey = lastMove ? `${view.roundNumber}-${lastMove.orientation}-${lastMove.row}-${lastMove.col}` : null;
   const isLastEdge = (orientation, row, col) =>
     lastMove && lastMove.orientation === orientation && lastMove.row === row && lastMove.col === col;
 
@@ -204,6 +221,8 @@ export default function DotsAndBoxesBoard({ view, me, send, room }) {
       tone={tone}
       round={view.roundNumber}
       rail={rail}
+      announce={announce}
+      announceKey={announceKey}
       overlay={
         <ResultModal isOpen={view.status === 'RESULT' || view.phase === 'RESULT'} isHost={isHost} revealDelayMs={view.abortedReason ? 0 : undefined} rematchLabel="Next Round">
           <ResultHeadline

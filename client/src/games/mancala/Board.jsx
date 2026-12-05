@@ -143,6 +143,19 @@ function StoreToken({ count, mine }) {
   );
 }
 
+/** One sentence about the latest sowing, for the screen-reader move log. */
+function describeLastMove(view, me, nameOf) {
+  const last = view.lastMove;
+  if (!last) return '';
+  const mine = last.playerId === me?.id;
+  const parts = [`${mine ? 'You' : nameOf(last.playerId)} sowed ${last.seeds} ${last.seeds === 1 ? 'seed' : 'seeds'} from ${mine ? 'your' : 'their'} pit ${last.pit + 1}`];
+  if (last.capture) parts.push(`captured ${last.capture.seeds} ${last.capture.seeds === 1 ? 'seed' : 'seeds'}`);
+  if (last.extraTurn && view.phase === 'PLAYING') parts.push(`${mine ? 'get' : 'gets'} an extra turn`);
+  if (last.sweep && (last.sweep[0] > 0 || last.sweep[1] > 0)) parts.push('the board was swept');
+  const text = parts.length > 2 ? `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}` : parts.join(' and ');
+  return `${text}.`;
+}
+
 export default function MancalaBoard({ view, me, send, room }) {
   const { submitting, act } = useGameAction(send);
 
@@ -161,6 +174,8 @@ export default function MancalaBoard({ view, me, send, room }) {
   const farName = nameOf(farId);
   const turnPlayer = room.players.find((p) => p.id === view.turnPlayerId);
   const last = view.lastMove;
+  const announce = describeLastMove(view, me, nameOf);
+  const announceKey = last ? `${view.roundNumber}-${view.moveCount}` : null;
   const myStore = pits[storeIdx(near)];
   const theirStore = pits[storeIdx(far)];
 
@@ -353,6 +368,8 @@ export default function MancalaBoard({ view, me, send, room }) {
       round={view.roundNumber}
       rail={rail}
       fill
+      announce={announce}
+      announceKey={announceKey}
       overlay={
         <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} revealDelayMs={view.abortedReason ? 0 : undefined} rematchLabel="Rematch">
           <ResultHeadline

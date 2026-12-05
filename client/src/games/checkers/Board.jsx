@@ -63,6 +63,24 @@ function squareName(idx) {
   return `${COLS[idx % SIZE]}${SIZE - Math.floor(idx / SIZE)}`;
 }
 
+/** One sentence about the latest step, for the screen-reader move log. */
+function describeLastMove(view, me, room) {
+  const last = view.lastMove;
+  if (!last) return '';
+  const nameOf = (id) => (id === me?.id ? 'You' : room.players.find((p) => p.id === id)?.name || 'Opponent');
+  const who = nameOf(last.by);
+  let text =
+    last.captured != null
+      ? `${who} jumped from ${squareName(last.from)} to ${squareName(last.to)}, capturing the piece on ${squareName(last.captured)}`
+      : `${who} moved from ${squareName(last.from)} to ${squareName(last.to)}`;
+  if (last.crowned) text += ' and was crowned king';
+  if (view.phase === 'PLAYING' && view.mustContinueFrom != null) text += '; the jump continues';
+  else if (view.phase === 'RESULT' && !view.abortedReason) {
+    text += view.isDraw ? "; it's a draw" : `; ${nameOf(view.winnerId)} won`;
+  }
+  return `${text}.`;
+}
+
 export default function CheckersBoard({ view, me, send, room }) {
   const { submitting, act } = useGameAction(send);
   const [picked, setPicked] = useState(null);
@@ -88,6 +106,11 @@ export default function CheckersBoard({ view, me, send, room }) {
   const selected = isMyTurn ? (movable.has(picked) ? picked : autoPick) : null;
   const targets = new Map(myMoves.filter((m) => m.from === selected).map((m) => [m.to, m]));
   const last = view.lastMove;
+  const announce = describeLastMove(view, me, room);
+  const capturedTotal = Object.values(view.captured || {}).reduce((a, b) => a + b, 0);
+  const announceKey = last
+    ? `${view.roundNumber}-${last.by}-${last.from}-${last.to}-${view.quietPlies ?? 0}-${capturedTotal}`
+    : null;
 
   let statusText = '';
   let tone = 'neutral';
@@ -173,6 +196,8 @@ export default function CheckersBoard({ view, me, send, room }) {
       tone={tone}
       round={view.roundNumber}
       rail={rail}
+      announce={announce}
+      announceKey={announceKey}
       overlay={
         <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} revealDelayMs={view.abortedReason ? 0 : undefined} rematchLabel="Rematch">
           <ResultHeadline

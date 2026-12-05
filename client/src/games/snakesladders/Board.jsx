@@ -120,6 +120,24 @@ function Snake({ head, tail, tone }) {
   );
 }
 
+/** One sentence about the latest roll, for the screen-reader move log. */
+function describeRoll(e, nameOf, me) {
+  if (!e) return '';
+  const who = nameOf(e.playerId);
+  const mine = e.playerId === me?.id;
+  const sq = (n) => (n === 0 ? 'the start' : `square ${n}`);
+  if (e.forfeited) return `${who} rolled a third 6: turn forfeited, back to ${sq(e.to)}.`;
+  const landing = e.from + e.value;
+  let text;
+  if (e.bounced) text = `${who} rolled a ${e.value}: ${mine ? 'need' : 'needs'} an exact roll, ${mine ? 'stay' : 'stays'} on ${sq(e.from)}`;
+  else if (e.via === 'ladder') text = `${who} rolled a ${e.value} and moved to square ${landing}, ladder up to ${e.to}`;
+  else if (e.via === 'snake') text = `${who} rolled a ${e.value} and moved to square ${landing}, snake down to ${e.to}`;
+  else text = `${who} rolled a ${e.value} and moved to ${sq(e.to)}`;
+  if (e.to === 100) text += ' and won';
+  else if (e.rollAgain) text += `; ${mine ? 'roll' : 'rolls'} again`;
+  return `${text}.`;
+}
+
 export default function SnakesLaddersBoard({ view, me, send, room }) {
   const { submitting, act } = useGameAction(send);
   const rollingNow = useFreshRoll(view?.rollCount);
@@ -286,9 +304,21 @@ export default function SnakesLaddersBoard({ view, me, send, room }) {
 
   const boardWidth = { width: 'min(100cqw, calc(100cqh - 5rem), 46rem)' };
   const lr = view.lastRoll;
+  const announce = describeRoll(lr, nameOf, me);
+  const announceKey = lr ? `${view.roundNumber}-${view.rollCount}` : null;
 
   return (
-    <GameFrame room={room} status={status} tone={tone} round={view.roundNumber} rail={rail} overlay={overlay} fill>
+    <GameFrame
+      room={room}
+      status={status}
+      tone={tone}
+      round={view.roundNumber}
+      rail={rail}
+      overlay={overlay}
+      fill
+      announce={announce}
+      announceKey={announceKey}
+    >
       <div className="w-full h-full flex flex-col items-center justify-center gap-2">
         <div className="aspect-square panel shadow-tray p-[1.2%]" style={boardWidth}>
           <svg

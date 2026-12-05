@@ -58,6 +58,20 @@ function StoneToken({ stone }) {
   );
 }
 
+/** One sentence about the latest stone, for the screen-reader move log. */
+function describeLastMove(view, me, room) {
+  const last = view.lastMove;
+  if (!last) return '';
+  const who = last.playerId === me?.id ? 'You' : room.players.find((p) => p.id === last.playerId)?.name ?? 'Opponent';
+  const stone = STONE[view.stones?.[last.playerId]]?.name.toLowerCase() ?? '';
+  let tail = '';
+  if (view.phase === 'RESULT' && !view.abortedReason) {
+    if (view.winnerId === last.playerId) tail = ', five in a row';
+    else if (view.isDraw) tail = '; the board is full, a draw';
+  }
+  return `${who} placed a ${stone} stone at ${pointName(last.index, view.size)}${tail}.`;
+}
+
 export default function GomokuBoard({ view, me, send, room }) {
   const { submitting, act } = useGameAction(send);
   const [hover, setHover] = useState(null);
@@ -79,6 +93,8 @@ export default function GomokuBoard({ view, me, send, room }) {
   const winLine = [...(view.winLine || [])].sort((a, b) => a - b);
   const winSet = new Set(winLine);
   const lastIndex = view.lastMove?.index ?? null;
+  const announce = describeLastMove(view, me, room);
+  const announceKey = view.lastMove ? `${view.roundNumber}-${view.moveCount}` : null;
   const center = Math.floor((size * size) / 2);
   // A touch preview only counts for the position it was made on.
   const pending =
@@ -203,6 +219,8 @@ export default function GomokuBoard({ view, me, send, room }) {
       tone={tone}
       round={view.roundNumber}
       rail={rail}
+      announce={announce}
+      announceKey={announceKey}
       overlay={
         <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} revealDelayMs={view.abortedReason ? 0 : undefined} rematchLabel="Rematch">
           <ResultHeadline

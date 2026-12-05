@@ -97,6 +97,41 @@ function describePlace(progress) {
   return `square ${progress + 1}`;
 }
 
+/**
+ * The latest roll or move for the screen-reader move log: one sentence plus a
+ * key that changes per event. Places use the same wording as token labels.
+ */
+function describeLastEvent(view, me, nameOf) {
+  const ev = view.lastEvent;
+  if (view.phase === 'MOVE' && view.dice) {
+    return {
+      text: `${nameOf(view.turnPlayerId)} rolled a ${view.dice}.`,
+      key: `roll-${view.roundNumber}-${view.rollCount}`,
+    };
+  }
+  if (!ev) return { text: '', key: null };
+  const mine = ev.playerId === me?.id;
+  const who = nameOf(ev.playerId);
+  let text;
+  if (ev.type === 'forfeit') text = `${who} rolled a third 6 in a row: turn forfeited`;
+  else if (ev.type === 'pass') text = `${who} rolled a ${ev.roll}: no moves, turn passes`;
+  else {
+    text =
+      ev.from === BASE
+        ? `${who} rolled a ${ev.roll} and brought token ${ev.token + 1} out to ${describePlace(ev.to)}`
+        : `${who} rolled a ${ev.roll} and moved token ${ev.token + 1} from ${describePlace(ev.from)} to ${describePlace(ev.to)}`;
+    if (ev.captured?.length) {
+      const sent = ev.captured
+        .map((c) => `${c.playerId === me?.id ? 'your' : `${nameOf(c.playerId)}'s`} token ${c.token + 1}`)
+        .join(' and ');
+      text += `, sending ${sent} back to base`;
+    }
+    if (view.phase === 'RESULT' && view.winners?.[0] === ev.playerId) text += `; every token is home, ${mine ? 'you win' : `${who} wins`}`;
+    else if (ev.bonus) text += `; ${mine ? 'roll' : 'rolls'} again`;
+  }
+  return { text: `${text}.`, key: `${ev.type}-${view.roundNumber}-${view.rollCount}` };
+}
+
 /** Five-pointed star path centred on (cx, cy). */
 function starPoints(cx, cy, outer = 0.34, inner = 0.15) {
   const pts = [];
@@ -280,6 +315,7 @@ export default function LudoBoard({ view, me, send, room }) {
   const colors = view.colors ?? {};
   const seatsInPlay = new Set(Object.values(colors));
   const ev = view.lastEvent;
+  const { text: announce, key: announceKey } = describeLastEvent(view, me, nameOf);
   const homeCount = (pid) => (view.tokens?.[pid] ?? []).filter((p) => p >= HOME).length;
 
   // ── Status line ────────────────────────────────────────────────
@@ -406,7 +442,16 @@ export default function LudoBoard({ view, me, send, room }) {
   const dieLabel = view.dice ? `Last roll: ${view.dice}${canRoll ? '. Roll the die' : ''}` : canRoll ? 'Roll the die' : 'No roll yet';
 
   return (
-    <GameFrame room={room} status={status} tone={tone} round={view.roundNumber} rail={rail} overlay={overlay}>
+    <GameFrame
+      room={room}
+      status={status}
+      tone={tone}
+      round={view.roundNumber}
+      rail={rail}
+      overlay={overlay}
+      announce={announce}
+      announceKey={announceKey}
+    >
       <style>{`
         @keyframes ludo-glow { 0%, 100% { transform: scale(1); opacity: 0.85; } 50% { transform: scale(1.35); opacity: 0.25; } }
         .ludo-glow { transform-box: fill-box; transform-origin: center; animation: ludo-glow 1.1s ease-in-out infinite; }

@@ -76,6 +76,15 @@ function MiniGrid({ grid, lines, called }) {
   );
 }
 
+/** One sentence about the latest call, for the screen-reader move log. */
+function describeLastCall(view, me, nameOf) {
+  const last = view.lastCall;
+  if (!last) return '';
+  const who = last.playerId === me?.id ? 'You' : nameOf(last.playerId);
+  const onMine = view.myGrid?.includes(last.number);
+  return `${who} called ${last.number}${view.myGrid ? (onMine ? ', marked on your grid' : '') : ''}.`;
+}
+
 export default function BingoBoard({ view, me, send, room }) {
   const [draft, setDraft] = useState(emptyDraft);
   const { submitting, act } = useGameAction(send);
@@ -99,6 +108,8 @@ export default function BingoBoard({ view, me, send, room }) {
   const nameOf = (id) => room.players.find((p) => p.id === id)?.name ?? 'Someone';
   const myLineCount = view.myLines?.length ?? 0;
   const myLineCells = new Set((view.myLines ?? []).flatMap((idx) => LINES[idx]));
+  const announce = describeLastCall(view, me, nameOf);
+  const announceKey = view.lastCall ? `${view.roundNumber}-${view.called?.length ?? 0}` : null;
 
   // Grid shown on the tray: your draft while arranging, your locked grid after.
   const grid = locked ? view.myGrid : draft;
@@ -233,7 +244,16 @@ export default function BingoBoard({ view, me, send, room }) {
 
   // ── Tray ───────────────────────────────────────────────────────
   return (
-    <GameFrame room={room} status={status} tone={tone} round={view.roundNumber} rail={rail} overlay={overlay}>
+    <GameFrame
+      room={room}
+      status={status}
+      tone={tone}
+      round={view.roundNumber}
+      rail={rail}
+      overlay={overlay}
+      announce={announce}
+      announceKey={announceKey}
+    >
       <div className="fit-square p-1">
         <div className="w-full h-full panel shadow-tray p-[3%] flex flex-col gap-[2.5%]">
           {/* Top row: your letters, or set-up progress */}

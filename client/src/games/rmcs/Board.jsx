@@ -7,6 +7,32 @@ import ChitCard, { ROLE_ICONS } from './ChitCard.jsx';
 import SipahiPicker from './SipahiPicker.jsx';
 import useGameAction from '../shared/useGameAction.js';
 
+/**
+ * Phase changes for the screen-reader move log. The view carries no per-move
+ * history, so each visible phase is narrated once: the deal, the public
+ * Raja/Sipahi reveal, and the Sipahi's guess (derived from the revealed roles:
+ * a correct guess named the Chor, a wrong one the Mantri).
+ */
+function describePhase(view, me, room) {
+  const nameOf = (id) => (id === me?.id ? 'You' : room.players.find((p) => p.id === id)?.name ?? 'A player');
+  if (view.phase === 'VIEWING') return 'Chits dealt. Look at your chit in secret.';
+  if (view.phase === 'GUESSING') {
+    return `Everyone has looked: ${nameOf(view.rajaId)} ${view.rajaId === me?.id ? 'are' : 'is'} the Raja and ${nameOf(view.sipahiId)} ${
+      view.sipahiId === me?.id ? 'are' : 'is'
+    } the Sipahi.`;
+  }
+  const result = view.roundResult;
+  if (view.phase === 'RESULT' && result?.roles) {
+    const holder = (role) => Object.keys(result.roles).find((pid) => result.roles[pid] === role);
+    const titled = (role) => (holder(role) === me?.id ? 'You' : `${role} ${nameOf(holder(role))}`);
+    const target = nameOf(holder(result.correct ? 'Chor' : 'Mantri'));
+    return result.correct
+      ? `${titled('Sipahi')} guessed ${target}: correct, that was the Chor; +500 to the Sipahi.`
+      : `${titled('Sipahi')} guessed ${target}: wrong, that was the Mantri; ${titled('Chor')} stole 500 points.`;
+  }
+  return '';
+}
+
 export default function RMCSBoard({ view, me, send, room }) {
   const [chitFlipped, setChitFlipped] = useState(false);
   const { submitting: guessing, act } = useGameAction(send);
@@ -52,6 +78,10 @@ export default function RMCSBoard({ view, me, send, room }) {
   }
 
   const roundResult = view.roundResult;
+  const announce = describePhase(view, me, room);
+  // Phases always run VIEWING → GUESSING → RESULT → VIEWING, so the phase
+  // itself changes once per event.
+  const announceKey = view.phase ?? null;
   const isCorrect = roundResult?.outcome?.includes('caught');
   const enrichedPlayers = room.players.map((p) => ({
     ...p,
@@ -106,6 +136,8 @@ export default function RMCSBoard({ view, me, send, room }) {
       round={view.roundNumber}
       rail={rail}
       fill
+      announce={announce}
+      announceKey={announceKey}
       overlay={
         <ResultModal isOpen={view.phase === 'RESULT' && !!roundResult} isHost={isHost} rematchLabel="Next Round">
           {roundResult && (

@@ -48,6 +48,20 @@ function DiscToken({ color }) {
   );
 }
 
+/** One sentence about the latest drop, for the screen-reader move log. */
+function describeLastMove(view, me, room) {
+  const last = view.lastMove;
+  if (!last) return '';
+  const who = last.playerId === me?.id ? 'You' : room.players.find((p) => p.id === last.playerId)?.name ?? 'Opponent';
+  const disc = DISC[view.colors?.[last.playerId]]?.name.toLowerCase();
+  let tail = '';
+  if (view.phase === 'RESULT' && !view.abortedReason) {
+    if (view.winnerId === last.playerId) tail = ' and connected four';
+    else if (view.isDraw) tail = '; the board is full, a draw';
+  }
+  return `${who} dropped ${disc ? `a ${disc} disc` : 'a disc'} in column ${last.col + 1}${tail}.`;
+}
+
 export default function FourInARowBoard({ view, me, send, room }) {
   const { submitting, act } = useGameAction(send);
   const [hoverCol, setHoverCol] = useState(null);
@@ -135,6 +149,8 @@ export default function FourInARowBoard({ view, me, send, room }) {
 
   const ghostRow = canAct && hoverCol !== null ? landingRow(board, cols, rows, hoverCol) : -1;
   const last = view.lastMove;
+  const announce = describeLastMove(view, me, room);
+  const announceKey = last ? `${view.roundNumber}-${view.moveCount}` : null;
 
   return (
     <GameFrame
@@ -143,6 +159,8 @@ export default function FourInARowBoard({ view, me, send, room }) {
       tone={tone}
       round={view.roundNumber}
       rail={rail}
+      announce={announce}
+      announceKey={announceKey}
       overlay={
         <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} revealDelayMs={view.abortedReason ? 0 : undefined} rematchLabel="Rematch">
           <ResultHeadline

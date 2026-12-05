@@ -41,6 +41,23 @@ function SymbolToken({ symbol }) {
   );
 }
 
+/** One sentence about the latest mark, for the screen-reader move log. */
+function describeLastMove(view, me, room, size) {
+  const last = view.lastMove;
+  if (!last) return '';
+  const mine = last.playerId === me?.id;
+  const who = mine ? 'You' : room.players.find((p) => p.id === last.playerId)?.name ?? 'Opponent';
+  const symbol = view.board[last.index] ?? view.symbols?.[last.playerId] ?? '';
+  const row = Math.floor(last.index / size) + 1;
+  const col = (last.index % size) + 1;
+  let tail = '';
+  if (view.phase === 'RESULT' && !view.abortedReason) {
+    if (view.winnerId === last.playerId) tail = ' and won';
+    else if (view.isDraw) tail = ", and it's a draw";
+  }
+  return `${who} placed ${symbol} in row ${row}, column ${col}${tail}.`;
+}
+
 export default function TicTacToeBoard({ view, me, send, room }) {
   const { submitting, act } = useGameAction(send);
 
@@ -54,6 +71,10 @@ export default function TicTacToeBoard({ view, me, send, room }) {
   const size = view.size ?? Math.round(Math.sqrt(view.board.length));
   const isOver = view.phase === 'RESULT';
   const lastIndex = view.lastMove?.index ?? null;
+  const announce = describeLastMove(view, me, room, size);
+  const announceKey = view.lastMove
+    ? `${view.roundNumber}-${view.board.filter((c) => c !== null).length}-${lastIndex}`
+    : null;
 
   // Strike-through across the winning line, in the board's 0–100 box. Cell
   // centres follow the grid's padding and gap (both are % of the board).
@@ -139,6 +160,8 @@ export default function TicTacToeBoard({ view, me, send, room }) {
       tone={tone}
       round={view.roundNumber}
       rail={rail}
+      announce={announce}
+      announceKey={announceKey}
       overlay={
         <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} revealDelayMs={view.abortedReason ? 0 : undefined} rematchLabel="Rematch">
           <ResultHeadline

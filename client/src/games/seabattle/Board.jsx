@@ -188,6 +188,32 @@ function FleetPreview({ fleet, shots }) {
   );
 }
 
+/**
+ * The latest shot (or, during set-up, the latest fleet locked in) for the
+ * screen-reader move log: one sentence plus a key that changes per event.
+ * Only what this player's view already shows is named.
+ */
+function describeLastEvent(view, me, oppName) {
+  if (view.phase === 'SETUP') {
+    const oppReady = view.opponentId && view.ready?.[view.opponentId];
+    return {
+      text: oppReady ? `${oppName} has placed their fleet.` : '',
+      key: oppReady ? `ready-${view.roundNumber}` : null,
+    };
+  }
+  const last = view.lastShot;
+  if (!last) return { text: '', key: null };
+  const mine = last.by === me?.id;
+  let result = last.hit ? 'hit' : 'miss';
+  if (last.hit && last.sunkName) result = `hit, sunk ${mine ? 'their' : 'your'} ${last.sunkName}`;
+  const end = view.phase === 'RESULT' && !view.abortedReason && view.winnerId === last.by ? `; ${mine ? 'their' : 'your'} whole fleet is sunk` : '';
+  const shots = (view.myShots?.length ?? 0) + (view.incoming?.length ?? 0);
+  return {
+    text: `${mine ? 'You' : oppName} fired at ${coord(last.index)}: ${result}${end}.`,
+    key: `shot-${view.roundNumber}-${shots}`,
+  };
+}
+
 export default function SeaBattleBoard({ view, me, send, room }) {
   const fleetSpec = view?.fleetSpec ?? DEFAULT_FLEET;
   const [draft, setDraft] = useState(() => fleetSpec.map(() => null));
@@ -222,6 +248,7 @@ export default function SeaBattleBoard({ view, me, send, room }) {
   const opponent = room.players.find((p) => p.id !== me?.id);
   const oppName = opponent?.name ?? 'Opponent';
   const last = view.lastShot;
+  const { text: announce, key: announceKey } = describeLastEvent(view, me, oppName);
 
   // ── Placement helpers ─────────────────────────────────────────
   const occupiedBy = new Map();
@@ -424,7 +451,17 @@ export default function SeaBattleBoard({ view, me, send, room }) {
     }
 
     return (
-      <GameFrame room={room} status={status} tone={tone} round={view.roundNumber} rail={rail} overlay={overlay} fill>
+      <GameFrame
+        room={room}
+        status={status}
+        tone={tone}
+        round={view.roundNumber}
+        rail={rail}
+        overlay={overlay}
+        fill
+        announce={announce}
+        announceKey={announceKey}
+      >
         <style>{STYLES}</style>
         <div className="sb-wrap p-1">
           <div className="sb-setup-grid">
@@ -536,7 +573,17 @@ export default function SeaBattleBoard({ view, me, send, room }) {
   const lastTheirs = last && last.by !== me?.id ? last.index : null;
 
   return (
-    <GameFrame room={room} status={status} tone={tone} round={view.roundNumber} rail={rail} overlay={overlay} fill>
+    <GameFrame
+      room={room}
+      status={status}
+      tone={tone}
+      round={view.roundNumber}
+      rail={rail}
+      overlay={overlay}
+      fill
+      announce={announce}
+      announceKey={announceKey}
+    >
       <style>{STYLES}</style>
       <div className="sb-wrap p-1">
         <div className="sb-main">
