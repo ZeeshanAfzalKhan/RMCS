@@ -4,6 +4,7 @@ import { getClientGame } from '../games/registry.js';
 import { useGame, getRememberedName } from '../context/GameContext.jsx';
 import GameArt from '../components/GameArt.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
+import SoundButton from '../components/SoundButton.jsx';
 import usePageTitle from '../components/usePageTitle.js';
 import RulesButton from '../components/RulesSheet.jsx';
 import { ConnectionDot } from './HubPage.jsx';
@@ -100,6 +101,7 @@ export default function GameLandingPage() {
         </Link>
         <div className="flex items-center gap-2">
           <ConnectionDot connected={connected} />
+          <SoundButton />
           <ThemeToggle />
         </div>
       </div>

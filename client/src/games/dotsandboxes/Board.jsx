@@ -223,6 +223,7 @@ export default function DotsAndBoxesBoard({ view, me, send, room }) {
       rail={rail}
       announce={announce}
       announceKey={announceKey}
+      sound={view.lastMove?.completedBoxes?.length ? 'score' : 'pen'}
       overlay={
         <ResultModal isOpen={view.status === 'RESULT' || view.phase === 'RESULT'} isHost={isHost} revealDelayMs={view.abortedReason ? 0 : undefined} rematchLabel="Next Round">
           <ResultHeadline

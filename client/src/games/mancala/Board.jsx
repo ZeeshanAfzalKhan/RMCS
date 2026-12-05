@@ -370,6 +370,7 @@ export default function MancalaBoard({ view, me, send, room }) {
       fill
       announce={announce}
       announceKey={announceKey}
+      sound={view.lastMove?.capture ? 'capture' : 'seeds'}
       overlay={
         <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} revealDelayMs={view.abortedReason ? 0 : undefined} rematchLabel="Rematch">
           <ResultHeadline

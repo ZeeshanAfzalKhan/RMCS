@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import RoomHeader from './RoomHeader.jsx';
 import usePageTitle from './usePageTitle.js';
+import { soundFor, useMusicMood, useSfxOnChange } from '../audio/useSound.js';
 
 // Frosted strip; on your turn it turns to lacquer gel.
 const TONES = {
@@ -43,6 +44,10 @@ function useMoveAnnouncement(text, eventKey) {
  *   announce     – one sentence describing the latest move/event
  *   announceKey  – changes whenever a new move/event happens (e.g. a move
  *                  counter or `${player}-${index}`); triggers the announcement
+ *
+ * Sound: each announceKey change also plays the game's move sound (see
+ * audio/useSound.js). Pass `sound` to choose the effect for the latest event
+ * ('capture', 'splash'…), or null for none.
  */
 export default function GameFrame({
   room,
@@ -55,8 +60,14 @@ export default function GameFrame({
   fill = false,
   announce,
   announceKey,
+  sound,
 }) {
   const moveMessage = useMoveAnnouncement(announce, announceKey);
+  // Sound: the game's music mood, a move sound per event, a chime on your turn.
+  const gameSound = soundFor(room.gameMeta?.id);
+  useMusicMood(gameSound.mood);
+  useSfxOnChange(announceKey, sound !== undefined ? sound : gameSound.move);
+  useSfxOnChange(tone === 'turn' ? 'turn' : null, 'turn');
   const name = room.gameMeta?.name ?? 'Game';
   // The tab title shows "Your turn" so players in another tab or app notice.
   usePageTitle(tone === 'turn' ? `● Your turn · ${name}` : `${name} · Room ${room.code}`);

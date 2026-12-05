@@ -461,6 +461,7 @@ export default function SeaBattleBoard({ view, me, send, room }) {
         fill
         announce={announce}
         announceKey={announceKey}
+      sound={announceKey?.startsWith('shot') ? (view.lastShot?.hit ? 'boom' : 'splash') : null}
       >
         <style>{STYLES}</style>
         <div className="sb-wrap p-1">
@@ -583,6 +584,7 @@ export default function SeaBattleBoard({ view, me, send, room }) {
       fill
       announce={announce}
       announceKey={announceKey}
+      sound={announceKey?.startsWith('shot') ? (view.lastShot?.hit ? 'boom' : 'splash') : null}
     >
       <style>{STYLES}</style>
       <div className="sb-wrap p-1">

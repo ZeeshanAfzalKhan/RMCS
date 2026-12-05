@@ -192,6 +192,7 @@ export default function PigBoard({ view, me, send, room }) {
       fill
       announce={announce}
       announceKey={announceKey}
+      sound={announceKey?.includes('-roll-') ? null : latestLog?.type === 'bust' ? 'miss' : latestLog?.type === 'hold' ? 'score' : null}
       overlay={
         <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} revealDelayMs={view.abortedReason ? 0 : undefined} rematchLabel="Next Round">
           <ResultHeadline

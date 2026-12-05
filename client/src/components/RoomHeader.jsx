@@ -1,6 +1,7 @@
 import React from 'react';
 import LeaveButton from './LeaveButton.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
+import SoundButton from './SoundButton.jsx';
 import RulesButton from './RulesSheet.jsx';
 
 /** Compact top bar used on every in-game screen. */
@@ -24,6 +25,7 @@ export default function RoomHeader({ gameMeta, roomCode, onLeave }) {
         </span>
         <div className="ml-auto flex items-center gap-1 flex-shrink-0">
           <RulesButton gameId={gameMeta?.id} />
+          <SoundButton />
           <ThemeToggle />
           <LeaveButton className="btn-secondary min-h-[40px] px-3 text-sm" onLeave={onLeave} />
         </div>

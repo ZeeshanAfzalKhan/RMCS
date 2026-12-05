@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { playSfx } from '../audio/sfx.js';
 
 // Pip positions on a 3×3 lattice (0–8, row-major) for each face.
 const PIPS = {
@@ -46,6 +47,7 @@ export default function Die({ value, className = 'w-12 h-12', rolling = false, h
     if (!animate) return;
     timers.current.forEach(clearTimeout);
     setTumbling(true);
+    playSfx('dice', { minGapMs: 200 });
     let prev = null;
     timers.current = FLICKS.map((at) =>
       setTimeout(() => {
@@ -53,7 +55,12 @@ export default function Die({ value, className = 'w-12 h-12', rolling = false, h
         setFace(prev);
       }, at)
     );
-    timers.current.push(setTimeout(() => setTumbling(false), DIE_ROLL_MS));
+    timers.current.push(
+      setTimeout(() => {
+        setTumbling(false);
+        playSfx('diceLand', { minGapMs: 120 });
+      }, DIE_ROLL_MS)
+    );
   }, [rolling]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = tumbling ? face : value;

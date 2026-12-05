@@ -3,6 +3,19 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import useFocusTrap from './useFocusTrap.js';
 import { useGame } from '../context/GameContext.jsx';
+import { playSfx } from '../audio/sfx.js';
+
+/** The outcome tone of the first ResultHeadline among `children` (searching fragments too). */
+function headlineTone(children) {
+  let tone = null;
+  React.Children.forEach(children, (c) => {
+    if (tone || !React.isValidElement(c)) return;
+    if (c.type === ResultHeadline) tone = c.props.tone ?? 'neutral';
+    else if (c.props?.children) tone = headlineTone(c.props.children);
+  });
+  return tone;
+}
+const STINGS = { win: 'win', loss: 'lose', neutral: 'draw' }; // 'warn' (someone left): no sting
 
 /** Result outcome card shared by the game result dialogs. */
 export function ResultHeadline({ tone = 'neutral', icon, children }) {
@@ -53,6 +66,14 @@ export default function ResultModal({
   const sheetRef = useRef(null);
   const [stage, setStage] = useState('closed');
   const [busy, setBusy] = useState(null); // null | 'next' | 'leave'
+
+  // A short sting as the round ends (not when the page opens on a finished round).
+  const outcome = headlineTone(children);
+  const wasOpen = useRef(isOpen);
+  useEffect(() => {
+    if (isOpen && !wasOpen.current && STINGS[outcome]) playSfx(STINGS[outcome]);
+    wasOpen.current = isOpen;
+  }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!isOpen) {

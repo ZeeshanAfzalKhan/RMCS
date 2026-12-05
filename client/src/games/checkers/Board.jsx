@@ -198,6 +198,7 @@ export default function CheckersBoard({ view, me, send, room }) {
       rail={rail}
       announce={announce}
       announceKey={announceKey}
+      sound={last?.captured != null ? 'capture' : last?.crowned ? 'score' : 'stone'}
       overlay={
         <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} revealDelayMs={view.abortedReason ? 0 : undefined} rematchLabel="Rematch">
           <ResultHeadline

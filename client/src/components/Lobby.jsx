@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useGame } from '../context/GameContext.jsx';
 import BotBadge from './BotBadge.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
+import SoundButton from './SoundButton.jsx';
 import RulesButton from './RulesSheet.jsx';
 import LeaveButton, { ConfirmDialog } from './LeaveButton.jsx';
 import usePageTitle from './usePageTitle.js';
@@ -117,6 +118,7 @@ export default function Lobby({ onLeave }) {
           <h1 className="font-display font-bold text-base sm:text-lg truncate">{gameMeta?.name || 'Lobby'}</h1>
           <div className="ml-auto flex items-center gap-1">
             <RulesButton gameId={gameMeta?.id} />
+            <SoundButton />
             <ThemeToggle />
           </div>
         </div>

@@ -7,6 +7,7 @@ import { BotThinking } from '../../components/BotBadge.jsx';
 import Die, { DIE_ROLL_MS } from '../../components/Die.jsx';
 import useGameAction from '../shared/useGameAction.js';
 import useFreshRoll from '../shared/useFreshRoll.js';
+import { playSfx } from '../../audio/sfx.js';
 
 const N = 10;
 const CELL = 100; // SVG user units per square
@@ -161,10 +162,25 @@ export default function SnakesLaddersBoard({ view, me, send, room }) {
     setOverride({ pid, pos: lr.from });
     const timers = [];
     if (landing !== null) {
-      timers.push(setTimeout(() => setOverride({ pid, pos: landing }), DIE_ROLL_MS));
-      timers.push(setTimeout(() => setOverride(null), DIE_ROLL_MS + 650));
+      timers.push(
+        setTimeout(() => {
+          setOverride({ pid, pos: landing });
+          playSfx('hop');
+        }, DIE_ROLL_MS)
+      );
+      timers.push(
+        setTimeout(() => {
+          setOverride(null);
+          playSfx(lr.via === 'ladder' ? 'ladder' : 'snake');
+        }, DIE_ROLL_MS + 650)
+      );
     } else {
-      timers.push(setTimeout(() => setOverride(null), DIE_ROLL_MS));
+      timers.push(
+        setTimeout(() => {
+          setOverride(null);
+          playSfx(lr.forfeited ? 'miss' : lr.bounced ? 'error' : 'hop');
+        }, DIE_ROLL_MS)
+      );
     }
     return () => {
       timers.forEach(clearTimeout);

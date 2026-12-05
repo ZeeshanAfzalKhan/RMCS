@@ -242,6 +242,7 @@ export default function MemoryBoard({ view, me, send, room }) {
       overlay={overlay}
       announce={announce}
       announceKey={announceKey}
+      sound={announceKey?.startsWith('flip') ? 'flip' : announceKey?.startsWith('match') ? 'match' : announceKey ? 'miss' : null}
     >
       <style>{STYLES}</style>
       <div className="w-full h-full grid place-items-center p-1">

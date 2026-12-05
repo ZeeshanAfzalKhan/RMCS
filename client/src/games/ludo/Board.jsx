@@ -7,6 +7,7 @@ import { BotThinking } from '../../components/BotBadge.jsx';
 import Die from '../../components/Die.jsx';
 import useGameAction from '../shared/useGameAction.js';
 import useFreshRoll from '../shared/useFreshRoll.js';
+import { playSfx } from '../../audio/sfx.js';
 
 /** First letter of a player's name (without a bot's "Bot " prefix). */
 const initialOf = (name) => (name || '?').replace(/^Bot\s+/, '').trim().charAt(0).toUpperCase() || '?';
@@ -272,6 +273,8 @@ function useTokenWalk(tokens) {
       row[i] = progress;
       shownRef.current = { ...shownRef.current, [pid]: row };
       setShown(shownRef.current);
+      // A hop per square, a chime on reaching home, a thud when sent back to base.
+      playSfx(progress === BASE ? 'capture' : progress >= HOME ? 'score' : 'hop', { minGapMs: 60 });
     };
     let walkMs = 0;
     for (const { pid, i, p, t } of walks) {

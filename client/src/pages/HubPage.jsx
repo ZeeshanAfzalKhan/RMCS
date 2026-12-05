@@ -4,6 +4,7 @@ import { listClientGames, getClientGame } from '../games/registry.js';
 import { useGame, getRecentGames } from '../context/GameContext.jsx';
 import GameArt from '../components/GameArt.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
+import SoundButton from '../components/SoundButton.jsx';
 import usePageTitle from '../components/usePageTitle.js';
 
 export function ConnectionDot({ connected }) {
@@ -105,7 +106,10 @@ export default function HubPage() {
     <div className="min-h-[100dvh] flex flex-col pt-safe pb-safe px-safe">
       <div className="w-full max-w-5xl mx-auto flex items-center justify-between gap-3 py-1">
         <ConnectionDot connected={connected} />
-        <ThemeToggle />
+        <div className="flex items-center gap-1">
+          <SoundButton />
+          <ThemeToggle />
+        </div>
       </div>
 
       <main className="flex-1 w-full max-w-5xl mx-auto flex flex-col gap-5 sm:gap-8 short:gap-3 py-3 sm:py-8 short:py-1">
