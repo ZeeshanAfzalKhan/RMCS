@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useGame } from '../context/GameContext.jsx';
 
@@ -56,14 +57,16 @@ export default function ResultModal({
     navigate('/');
   }
 
-  return (
+  // Portalled to <body>: a blurred (backdrop-filter) ancestor would otherwise
+  // become the containing block for this fixed overlay.
+  return createPortal(
     <div
-      className="fixed inset-0 z-40 bg-black/55 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4"
+      className="fixed inset-0 z-40 glass-scrim flex items-end sm:items-center justify-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={ariaLabel}
     >
-      <div className="w-full sm:max-w-md max-h-[92dvh] flex flex-col bg-bg border border-line rounded-t-panel sm:rounded-panel shadow-tray animate-pop-in">
+      <div className="w-full sm:max-w-md max-h-[92dvh] flex flex-col glass-sheet rounded-t-panel sm:rounded-panel animate-pop-in">
         <div className="overflow-y-auto overscroll-contain p-4 sm:p-5 flex flex-col gap-3">{children}</div>
 
         <div className="border-t border-line/70 p-3 sm:p-4 pb-safe flex flex-col-reverse sm:flex-row gap-2">
@@ -81,6 +84,7 @@ export default function ResultModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

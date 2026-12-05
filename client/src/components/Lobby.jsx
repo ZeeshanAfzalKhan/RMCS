@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useGame } from '../context/GameContext.jsx';
 import BotBadge from './BotBadge.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
+import RulesButton from './RulesSheet.jsx';
 
 /** Announce bots joining/leaving for screen readers. */
 function useBotAnnouncement(players) {
@@ -77,13 +78,14 @@ export default function Lobby({ onLeave }) {
 
   return (
     <div className="min-h-[100dvh] flex flex-col">
-      <header className="pt-safe px-safe pb-2 border-b border-line/70 bg-surface/70 backdrop-blur-sm">
+      <header className="relative z-10 pt-safe px-safe pb-2 border-b glass-bar">
         <div className="max-w-5xl mx-auto flex items-center gap-2">
           <span className="text-2xl" aria-hidden="true">
             {gameMeta?.icon || '🎲'}
           </span>
           <h1 className="font-display font-bold text-base sm:text-lg truncate">{gameMeta?.name || 'Lobby'}</h1>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-1">
+            <RulesButton gameId={gameMeta?.id} />
             <ThemeToggle />
           </div>
         </div>
@@ -119,7 +121,7 @@ export default function Lobby({ onLeave }) {
               {players.map((p, i) => (
                 <li
                   key={p.id}
-                  className="flex items-center gap-2.5 min-h-[44px] rounded-tile bg-surface-2/60 border border-line/60 pl-2.5 pr-1.5"
+                  className="flex items-center gap-2.5 min-h-[44px] rounded-tile bg-surface/40 border border-line/50 pl-2.5 pr-1.5"
                 >
                   <span
                     className={`w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0 ${
@@ -209,7 +211,8 @@ export default function Lobby({ onLeave }) {
               {optionDefs.map((opt) => {
                 if (opt.type !== 'select') return null;
                 const currentVal = options[opt.id] ?? opt.default;
-                const formatChoice = (c) => (opt.id === 'gridSize' ? `${c}×${c}` : String(c));
+                const formatChoice = (c) =>
+                  opt.choiceLabels?.[String(c)] ?? (opt.id === 'gridSize' ? `${c}×${c}` : String(c));
 
                 return (
                   <div key={opt.id}>
@@ -227,7 +230,7 @@ export default function Lobby({ onLeave }) {
                         const selected = currentVal === choice;
                         return (
                           <button
-                            key={choice}
+                            key={String(choice)}
                             type="button"
                             role="radio"
                             aria-checked={selected}
@@ -237,8 +240,8 @@ export default function Lobby({ onLeave }) {
                               selected
                                 ? 'bg-lacquer text-on-lacquer border-lacquer'
                                 : isHost
-                                ? 'bg-surface border-line hover:border-brass'
-                                : 'bg-surface border-line/60 text-muted cursor-default'
+                                ? 'bg-surface/50 border-line hover:border-brass'
+                                : 'bg-surface/40 border-line/60 text-muted cursor-default'
                             }`}
                           >
                             {formatChoice(choice)}
@@ -255,7 +258,7 @@ export default function Lobby({ onLeave }) {
       </main>
 
       {/* Action bar: always reachable at the bottom of the screen. */}
-      <footer className="sticky bottom-0 border-t border-line/70 bg-surface/90 backdrop-blur-sm px-safe pt-3 pb-safe">
+      <footer className="sticky bottom-0 z-10 border-t glass-bar px-safe pt-3 pb-safe">
         <div className="max-w-5xl mx-auto flex items-center gap-2 sm:gap-3">
           <p className="hidden sm:block flex-1 text-sm text-muted" aria-live="polite">
             {readiness}

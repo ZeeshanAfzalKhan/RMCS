@@ -1,4 +1,5 @@
 import { lazy } from 'react';
+import rules from './rules.js';
 
 export default {
   id: 'rmcs',
@@ -7,5 +8,6 @@ export default {
   icon: '👑',
   playerCountLabel: '4 Players',
   accentColor: 'maroon',
+  rules, // full rules for the Rules button
   Board: lazy(() => import('./Board.jsx')),
 };

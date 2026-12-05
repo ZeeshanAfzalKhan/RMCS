@@ -8,7 +8,7 @@ import BotBadge from './BotBadge.jsx';
 export default function PlayerChip({ player, isMe, active, token, stat }) {
   return (
     <div
-      className={`flex items-center gap-2.5 rounded-tile border px-2.5 py-2 bg-surface transition ${
+      className={`flex items-center gap-2.5 glass-card px-2.5 py-2 transition ${
         active ? 'border-brass ring-2 ring-brass/40 shadow-lift' : 'border-line'
       } ${player.connected === false ? 'opacity-55' : ''}`}
       aria-current={active ? 'true' : undefined}

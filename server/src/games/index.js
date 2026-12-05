@@ -1,8 +1,20 @@
 import * as rmcs from './rmcs/index.js';
 import * as tictactoe from './tictactoe/index.js';
 import * as dotsandboxes from './dotsandboxes/index.js';
+import * as bingo from './bingo/index.js';
+import * as snakesladders from './snakesladders/index.js';
+import * as liarsdice from './liarsdice/index.js';
+import * as seabattle from './seabattle/index.js';
+import * as memory from './memory/index.js';
+import * as fourinarow from './fourinarow/index.js';
+import * as gomoku from './gomoku/index.js';
+import * as reversi from './reversi/index.js';
+import * as checkers from './checkers/index.js';
+import * as mancala from './mancala/index.js';
+import * as pig from './pig/index.js';
+import * as ludo from './ludo/index.js';
 
-const GAMES = [rmcs, tictactoe, dotsandboxes];
+const GAMES = [rmcs, tictactoe, dotsandboxes, bingo, fourinarow, gomoku, reversi, checkers, mancala, pig, ludo, snakesladders, liarsdice, seabattle, memory];
 
 const registry = new Map();
 

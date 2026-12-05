@@ -4,6 +4,7 @@ import { getClientGame } from '../games/registry.js';
 import { useGame } from '../context/GameContext.jsx';
 import GameArt from '../components/GameArt.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
+import RulesButton from '../components/RulesSheet.jsx';
 import { ConnectionDot } from './HubPage.jsx';
 
 export default function GameLandingPage() {
@@ -88,7 +89,7 @@ export default function GameLandingPage() {
 
       <main className="flex-1 w-full max-w-4xl mx-auto grid md:grid-cols-2 items-center gap-5 md:gap-12 py-4 short:py-1">
         <header className="flex md:flex-col short:flex-row items-center md:items-start short:items-center gap-4 animate-fade-in">
-          <div className="flex-shrink-0 w-20 h-20 md:w-56 md:h-56 short:w-20 short:h-20 rounded-panel bg-surface-2 border border-line flex items-center justify-center">
+          <div className="flex-shrink-0 w-20 h-20 md:w-56 md:h-56 short:w-20 short:h-20 rounded-panel glass flex items-center justify-center">
             <GameArt game={game} className="w-full h-full md:w-4/5 md:h-4/5" />
           </div>
           <div className="min-w-0">
@@ -102,6 +103,7 @@ export default function GameLandingPage() {
                 <span className="chip bg-peacock/15 text-peacock border border-peacock/30">Play the computer</span>
               )}
             </div>
+            <RulesButton gameId={game.id} variant="full" className="mt-3 md:mt-5 short:mt-2 min-h-[40px] px-4" />
           </div>
         </header>
 

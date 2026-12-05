@@ -38,14 +38,14 @@ export default function HubPage() {
           </p>
         </header>
 
-        <section aria-label="Games" className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-5">
+        <section aria-label="Games" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 short:grid-cols-4 gap-3 sm:gap-5">
           {games.map((game) => (
             <Link
               key={game.id}
               to={`/game/${game.id}`}
               className="panel group flex md:flex-col items-center md:items-stretch gap-4 short:gap-2 p-3 sm:p-4 md:p-5 short:p-3 transition hover:border-brass"
             >
-              <div className="flex-shrink-0 w-20 h-20 sm:w-24 sm:h-24 md:w-full md:h-auto md:aspect-[4/3] short:aspect-auto short:h-20 rounded-tile bg-surface-2 border border-line/70 flex items-center justify-center">
+              <div className="flex-shrink-0 w-20 h-20 sm:w-24 sm:h-24 md:w-full md:h-auto md:aspect-[4/3] short:aspect-auto short:h-20 rounded-tile bg-surface-2/40 border border-line/40 flex items-center justify-center">
                 <GameArt
                   game={game}
                   className="w-full h-full md:w-auto md:h-[78%] transition-transform duration-300 group-hover:scale-[1.04]"

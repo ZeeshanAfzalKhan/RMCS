@@ -3,79 +3,114 @@
 @tailwind utilities;
 
 /* ─── Theme tokens (RGB channels) ─────────────────────────────────────
-   Day: aged paper, maroon lacquer, brass, peacock ink.
-   Evening: walnut table with brightened lacquer and brass. */
+   Liquid-glass parlour. Day: warm dawn light through frosted glass, with
+   lacquer, brass and peacock glows. Evening: jewel-toned glows on a deep
+   aubergine-walnut table. Glass tint, rim light and orb colours are tokens
+   too, so every surface switches theme at once. */
 :root {
-  --bg: 243 230 203;          /* #F3E6CB */
-  --bg-deep: 233 213 172;     /* #E9D5AC */
-  --surface: 251 244 228;     /* #FBF4E4 */
-  --surface-2: 240 225 192;   /* #F0E1C0 */
-  --line: 214 189 140;        /* #D6BD8C */
-  --ink: 58 18 16;            /* #3A1210 */
-  --muted: 112 82 62;         /* #70523E */
-  --lacquer: 122 30 30;       /* #7A1E1E */
-  --lacquer-deep: 92 20 20;   /* #5C1414 */
-  --on-lacquer: 251 244 228;
-  --brass: 176 125 36;        /* #B07D24 */
-  --peacock: 31 85 96;        /* #1F5560 */
-  --success: 46 106 62;
-  --danger: 165 42 42;
+  --bg: 246 234 218;          /* warm dawn base */
+  --bg-deep: 236 214 190;
+  --surface: 255 250 243;     /* opaque tiles that sit on the glass */
+  --surface-2: 246 233 212;
+  --line: 214 189 150;
+  --ink: 52 16 18;
+  --muted: 108 78 62;
+  --lacquer: 150 34 40;
+  --lacquer-deep: 112 22 28;
+  --on-lacquer: 255 248 238;
+  --brass: 176 122 30;
+  --peacock: 24 98 110;
+  --success: 40 110 62;
+  --danger: 172 40 44;
   --warn: 150 92 14;
-  --shadow: 74 40 16;
-  --p1: 158 42 43;
-  --p2: 31 85 96;
-  --p3: 62 107 53;
-  --p4: 160 102 26;
+  --shadow: 92 44 30;
+  --p1: 170 40 46;
+  --p2: 24 98 110;
+  --p3: 58 112 50;
+  --p4: 168 104 20;
+
+  /* Glass */
+  --glass: 255 252 246;       /* frost tint */
+  --glass-alpha: 0.48;
+  --glass-strong-alpha: 0.82;
+  --rim: 255 255 255;         /* rim and specular light */
+  --rim-alpha: 0.62;
+  --blur: 22px;
+  --orb-1: 232 110 104;       /* lacquer glow */
+  --orb-2: 246 196 104;       /* brass glow */
+  --orb-3: 74 168 178;        /* peacock glow */
+  --orb-4: 186 132 214;       /* dusk violet */
+  --orb-alpha: 0.55;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: 27 18 14;
-    --bg-deep: 20 13 10;
-    --surface: 39 27 21;
-    --surface-2: 51 36 28;
-    --line: 82 62 46;
-    --ink: 242 226 194;
-    --muted: 184 160 128;
-    --lacquer: 178 66 58;
-    --lacquer-deep: 140 48 42;
-    --on-lacquer: 255 246 230;
-    --brass: 218 170 80;
-    --peacock: 98 170 180;
-    --success: 120 190 130;
-    --danger: 232 110 100;
-    --warn: 230 170 80;
+    --bg: 18 11 17;
+    --bg-deep: 10 6 10;
+    --surface: 44 30 36;
+    --surface-2: 58 40 46;
+    --line: 98 74 78;
+    --ink: 246 232 214;
+    --muted: 190 166 150;
+    --lacquer: 206 78 70;
+    --lacquer-deep: 160 52 48;
+    --on-lacquer: 255 246 236;
+    --brass: 230 182 92;
+    --peacock: 104 190 200;
+    --success: 120 200 140;
+    --danger: 240 116 106;
+    --warn: 236 176 86;
     --shadow: 0 0 0;
-    --p1: 224 114 106;
-    --p2: 109 182 194;
-    --p3: 140 192 122;
-    --p4: 226 168 80;
+    --p1: 236 120 110;
+    --p2: 110 192 204;
+    --p3: 146 204 126;
+    --p4: 236 176 84;
+    --glass: 46 32 40;
+    --glass-alpha: 0.38;
+    --glass-strong-alpha: 0.84;
+    --rim: 255 236 220;
+    --rim-alpha: 0.22;
+    --orb-1: 196 60 64;
+    --orb-2: 200 140 50;
+    --orb-3: 40 130 150;
+    --orb-4: 96 60 160;
+    --orb-alpha: 0.52;
     color-scheme: dark;
   }
 }
 
 :root[data-theme='dark'] {
-  --bg: 27 18 14;
-  --bg-deep: 20 13 10;
-  --surface: 39 27 21;
-  --surface-2: 51 36 28;
-  --line: 82 62 46;
-  --ink: 242 226 194;
-  --muted: 184 160 128;
-  --lacquer: 178 66 58;
-  --lacquer-deep: 140 48 42;
-  --on-lacquer: 255 246 230;
-  --brass: 218 170 80;
-  --peacock: 98 170 180;
-  --success: 120 190 130;
-  --danger: 232 110 100;
-  --warn: 230 170 80;
+  --bg: 18 11 17;
+  --bg-deep: 10 6 10;
+  --surface: 44 30 36;
+  --surface-2: 58 40 46;
+  --line: 98 74 78;
+  --ink: 246 232 214;
+  --muted: 190 166 150;
+  --lacquer: 206 78 70;
+  --lacquer-deep: 160 52 48;
+  --on-lacquer: 255 246 236;
+  --brass: 230 182 92;
+  --peacock: 104 190 200;
+  --success: 120 200 140;
+  --danger: 240 116 106;
+  --warn: 236 176 86;
   --shadow: 0 0 0;
-  --p1: 224 114 106;
-  --p2: 109 182 194;
-  --p3: 140 192 122;
-  --p4: 226 168 80;
+  --p1: 236 120 110;
+  --p2: 110 192 204;
+  --p3: 146 204 126;
+  --p4: 236 176 84;
+  --glass: 46 32 40;
+  --glass-alpha: 0.38;
+  --glass-strong-alpha: 0.84;
+  --rim: 255 236 220;
+  --rim-alpha: 0.22;
+  --orb-1: 196 60 64;
+  --orb-2: 200 140 50;
+  --orb-3: 40 130 150;
+  --orb-4: 96 60 160;
+  --orb-alpha: 0.52;
   color-scheme: dark;
 }
 
@@ -91,11 +126,42 @@
     @apply font-body text-ink antialiased;
     min-height: 100dvh;
     background-color: rgb(var(--bg));
-    /* Faint paper grain: two soft radial washes, no images. */
     background-image:
-      radial-gradient(120% 80% at 50% -10%, rgb(var(--surface) / 0.9), transparent 60%),
-      radial-gradient(90% 60% at 100% 110%, rgb(var(--bg-deep) / 0.8), transparent 70%);
+      radial-gradient(60% 50% at 8% 6%, rgb(var(--orb-2) / calc(var(--orb-alpha) * 0.9)), transparent 70%),
+      radial-gradient(55% 45% at 96% 18%, rgb(var(--orb-4) / calc(var(--orb-alpha) * 0.7)), transparent 70%),
+      radial-gradient(70% 55% at 85% 100%, rgb(var(--orb-3) / calc(var(--orb-alpha) * 0.8)), transparent 70%),
+      radial-gradient(60% 50% at 0% 100%, rgb(var(--orb-1) / calc(var(--orb-alpha) * 0.8)), transparent 70%),
+      linear-gradient(160deg, rgb(var(--bg)), rgb(var(--bg-deep)));
     background-attachment: fixed;
+  }
+
+  /* Slowly drifting light behind the glass: the "liquid" the panels refract. */
+  body::before,
+  body::after {
+    content: '';
+    position: fixed;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: 50%;
+    filter: blur(70px);
+    opacity: var(--orb-alpha);
+    will-change: transform;
+  }
+  body::before {
+    width: 46vmax;
+    height: 46vmax;
+    left: -10vmax;
+    top: 18vh;
+    background: radial-gradient(circle at 40% 40%, rgb(var(--orb-1)), transparent 68%);
+    animation: orb-drift-a 26s ease-in-out infinite alternate;
+  }
+  body::after {
+    width: 40vmax;
+    height: 40vmax;
+    right: -8vmax;
+    top: -6vmax;
+    background: radial-gradient(circle at 60% 50%, rgb(var(--orb-3)), transparent 68%);
+    animation: orb-drift-b 32s ease-in-out infinite alternate;
   }
 
   h1, h2, h3 {
@@ -119,33 +185,168 @@
   }
 }
 
+@keyframes orb-drift-a {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(38vw, 30vh) scale(1.18); }
+}
+@keyframes orb-drift-b {
+  from { transform: translate(0, 0) scale(1.1); }
+  to { transform: translate(-34vw, 46vh) scale(0.92); }
+}
+
 @layer components {
-  /* Buttons: min 44px touch target. */
+  /* ── Glass surfaces ────────────────────────────────────────────────
+     Frost tint + backdrop blur, a bright rim, and a specular highlight
+     along the top edge (the ::before sheen sits behind the content). */
+  .glass,
+  .panel,
+  .glass-card {
+    position: relative;
+    isolation: isolate;
+    background:
+      linear-gradient(150deg, rgb(var(--glass) / calc(var(--glass-alpha) + 0.14)), rgb(var(--glass) / calc(var(--glass-alpha) - 0.08)));
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(175%);
+    backdrop-filter: blur(var(--blur)) saturate(175%);
+    border: 1px solid rgb(var(--rim) / var(--rim-alpha));
+    box-shadow:
+      inset 0 1px 0 rgb(var(--rim) / calc(var(--rim-alpha) + 0.25)),
+      inset 0 -1px 0 rgb(var(--rim) / calc(var(--rim-alpha) * 0.35)),
+      0 12px 32px -16px rgb(var(--shadow) / 0.5);
+  }
+  .glass::before,
+  .panel::before,
+  .glass-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background:
+      linear-gradient(180deg, rgb(var(--rim) / calc(var(--rim-alpha) * 0.55)) 0%, transparent 34%),
+      radial-gradient(90% 70% at 0% 0%, rgb(var(--rim) / calc(var(--rim-alpha) * 0.45)), transparent 55%);
+  }
+
+  .panel {
+    border-radius: theme('borderRadius.panel');
+  }
+  .glass-card {
+    border-radius: theme('borderRadius.tile');
+  }
+
+  /* Denser glass for dialogs and sheets, so long text stays easy to read. */
+  .glass-sheet {
+    position: relative;
+    isolation: isolate;
+    background:
+      linear-gradient(160deg, rgb(var(--glass) / calc(var(--glass-strong-alpha) + 0.06)), rgb(var(--glass) / calc(var(--glass-strong-alpha) - 0.06)));
+    -webkit-backdrop-filter: blur(32px) saturate(180%);
+    backdrop-filter: blur(32px) saturate(180%);
+    border: 1px solid rgb(var(--rim) / var(--rim-alpha));
+    box-shadow:
+      inset 0 1px 0 rgb(var(--rim) / calc(var(--rim-alpha) + 0.3)),
+      0 30px 70px -24px rgb(var(--shadow) / 0.6);
+  }
+
+  /* Top bars, footers and the status strip. */
+  .glass-bar {
+    background: rgb(var(--glass) / calc(var(--glass-alpha) - 0.04));
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(170%);
+    backdrop-filter: blur(var(--blur)) saturate(170%);
+    border-color: rgb(var(--rim) / var(--rim-alpha));
+    box-shadow: inset 0 -1px 0 rgb(var(--rim) / calc(var(--rim-alpha) * 0.4));
+  }
+
+  /* Dimmed, blurred backdrop behind dialogs. */
+  .glass-scrim {
+    background: rgb(var(--bg-deep) / 0.35);
+    -webkit-backdrop-filter: blur(10px) saturate(140%);
+    backdrop-filter: blur(10px) saturate(140%);
+  }
+
+  /* Lacquer "gel": the strong glass used for your-turn and primary actions. */
+  .glass-gel {
+    background:
+      linear-gradient(180deg, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0) 52%),
+      linear-gradient(180deg, rgb(var(--lacquer) / 0.92), rgb(var(--lacquer-deep) / 0.94));
+    color: rgb(var(--on-lacquer));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.45),
+      inset 0 -2px 8px rgb(0 0 0 / 0.18),
+      0 10px 24px -10px rgb(var(--lacquer) / 0.75);
+  }
+
+  /* ── Buttons: liquid-glass pills, min 44px touch target ───────────── */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-tile
-           font-body font-bold text-[0.95rem] leading-none transition
-           disabled:opacity-50 disabled:cursor-not-allowed active:translate-y-px;
+    @apply inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-full
+           font-body font-bold text-[0.95rem] leading-none
+           disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98];
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    transition: transform 0.15s ease, box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
   }
+  /* A light sheen sweeps across on hover. */
+  .btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.32) 50%, transparent 70%);
+    transform: translateX(-120%);
+    transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .btn:not(:disabled):hover::after {
+    transform: translateX(120%);
+  }
+
   .btn-primary {
-    @apply btn bg-lacquer text-on-lacquer shadow-lift hover:bg-lacquer-deep;
+    @apply btn glass-gel;
   }
+  .btn-primary:not(:disabled):hover {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.55),
+      inset 0 -2px 8px rgb(0 0 0 / 0.18),
+      0 14px 30px -10px rgb(var(--lacquer) / 0.85);
+  }
+
   .btn-secondary {
-    @apply btn bg-surface text-ink border border-line hover:border-brass hover:bg-surface-2;
+    @apply btn text-ink;
+    background: linear-gradient(160deg, rgb(var(--glass) / calc(var(--glass-alpha) + 0.18)), rgb(var(--glass) / calc(var(--glass-alpha) - 0.02)));
+    -webkit-backdrop-filter: blur(16px) saturate(170%);
+    backdrop-filter: blur(16px) saturate(170%);
+    border: 1px solid rgb(var(--rim) / var(--rim-alpha));
+    box-shadow:
+      inset 0 1px 0 rgb(var(--rim) / calc(var(--rim-alpha) + 0.25)),
+      0 6px 18px -10px rgb(var(--shadow) / 0.45);
   }
+  .btn-secondary:not(:disabled):hover {
+    border-color: rgb(var(--brass) / 0.8);
+    background: linear-gradient(160deg, rgb(var(--glass) / calc(var(--glass-alpha) + 0.3)), rgb(var(--glass) / calc(var(--glass-alpha) + 0.08)));
+  }
+
   .btn-quiet {
-    @apply btn min-h-[36px] px-3 text-sm text-muted hover:text-ink hover:bg-surface-2;
+    @apply btn min-h-[36px] px-3 text-sm text-muted hover:text-ink;
+  }
+  .btn-quiet:hover {
+    background: rgb(var(--glass) / calc(var(--glass-alpha) + 0.1));
   }
 
   .input-field {
-    @apply w-full min-h-[48px] bg-surface border border-line rounded-tile px-4
+    @apply w-full min-h-[48px] rounded-tile px-4
            font-body text-base text-ink placeholder:text-muted/70
-           focus:border-brass focus:outline-none focus:ring-2 focus:ring-brass/30 transition;
+           focus:outline-none focus:ring-2 focus:ring-brass/40 transition;
+    background: rgb(var(--glass) / calc(var(--glass-alpha) + 0.12));
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgb(var(--rim) / var(--rim-alpha));
+    box-shadow: inset 0 2px 6px rgb(var(--shadow) / 0.12), inset 0 -1px 0 rgb(var(--rim) / calc(var(--rim-alpha) * 0.5));
+  }
+  .input-field:focus {
+    border-color: rgb(var(--brass) / 0.9);
   }
 
-  /* Panels: the paper sheet everything sits on. */
-  .panel {
-    @apply bg-surface border border-line rounded-panel shadow-lift;
-  }
   /* Kept for game plugins built on the old template. */
   .card-parchment {
     @apply panel p-5;
@@ -157,6 +358,15 @@
 
   .chip {
     @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold leading-tight;
+    box-shadow: inset 0 1px 0 rgb(var(--rim) / calc(var(--rim-alpha) * 0.6));
+  }
+
+  /* Status strip under the top bar: frosted, or lacquer gel on your turn. */
+  .status-strip {
+    @apply glass-bar;
+  }
+  .status-turn {
+    @apply glass-gel;
   }
 }
 

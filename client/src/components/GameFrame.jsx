@@ -1,11 +1,12 @@
 import React from 'react';
 import RoomHeader from './RoomHeader.jsx';
 
+// Frosted strip; on your turn it turns to lacquer gel.
 const TONES = {
-  turn: 'bg-lacquer text-on-lacquer',
-  paused: 'bg-warn/15 text-warn border-b border-warn/40',
-  win: 'bg-success/15 text-success',
-  neutral: 'bg-surface-2 text-ink',
+  turn: 'status-turn',
+  paused: 'status-strip bg-warn/15 text-warn',
+  win: 'status-strip bg-success/15 text-success',
+  neutral: 'status-strip text-ink',
 };
 
 /**
@@ -18,7 +19,7 @@ export default function GameFrame({ room, status, tone = 'neutral', round, rail,
     <div className="game-shell">
       <RoomHeader gameMeta={room.gameMeta} roomCode={room.code} />
 
-      <div className={`px-safe py-2 transition-colors ${TONES[tone] || TONES.neutral}`} role="status" aria-live="polite">
+      <div className={`relative z-[9] px-safe py-2 transition-colors ${TONES[tone] || TONES.neutral}`} role="status" aria-live="polite">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-3 min-h-[1.5rem]">
           <p className="font-bold text-sm sm:text-base leading-tight truncate">{status}</p>
           {round != null && (

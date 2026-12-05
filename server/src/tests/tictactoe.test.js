@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { WIN_LINES, checkWinner, isBoardFull } from '../games/tictactoe/engine.js';
+import { WIN_LINES, winLines, checkWinner, isBoardFull } from '../games/tictactoe/engine.js';
 import * as ttt from '../games/tictactoe/index.js';
 
 const PLAYERS = [
@@ -125,5 +125,71 @@ describe('Tic-Tac-Toe plugin', () => {
 
     const round3 = ttt.init(PLAYERS, round2);
     assert.equal(round3.turnPlayerId, 'p1');
+  });
+});
+
+describe('Tic-Tac-Toe 4×4', () => {
+  const FOUR = { boardSize: 4 };
+
+  it('generates the 10 winning lines of a 4×4 board (4 in a row)', () => {
+    const lines = winLines(4);
+    assert.equal(lines.length, 10);
+    for (const line of lines) assert.equal(line.length, 4);
+    assert.deepEqual(lines[8], [0, 5, 10, 15]);
+    assert.deepEqual(lines[9], [3, 6, 9, 12]);
+  });
+
+  it('three in a row is not a win on 4×4; four is', () => {
+    const board = Array(16).fill(null);
+    board[0] = board[1] = board[2] = 'X';
+    assert.equal(checkWinner(board), null);
+    board[3] = 'X';
+    assert.deepEqual(checkWinner(board).line, [0, 1, 2, 3]);
+
+    const diag = Array(16).fill(null);
+    for (const i of [3, 6, 9, 12]) diag[i] = 'O';
+    assert.equal(checkWinner(diag).winnerSymbol, 'O');
+  });
+
+  it('init honours the option, defaults to 3×3 and keeps the size across rounds', () => {
+    assert.equal(ttt.init(PLAYERS).board.length, 9);
+    assert.equal(ttt.init(PLAYERS, null, { boardSize: 7 }).board.length, 9);
+    const r1 = ttt.init(PLAYERS, null, FOUR);
+    assert.equal(r1.size, 4);
+    assert.equal(r1.board.length, 16);
+    assert.equal(ttt.viewFor(r1, 'p1').size, 4);
+    assert.equal(ttt.init(PLAYERS, r1).size, 4);
+    assert.equal(ttt.init(PLAYERS, r1, { boardSize: 3 }).size, 3);
+  });
+
+  it('accepts indices 0–15 and rejects 16', () => {
+    const s = ttt.init(PLAYERS, null, FOUR);
+    assert.ok(ttt.handleAction(s, 'p1', { type: 'move', payload: { index: 15 } }).state);
+    assert.ok(ttt.handleAction(s, 'p1', { type: 'move', payload: { index: 16 } }).error);
+  });
+
+  it('plays a column win and a full-board draw', () => {
+    let s = ttt.init(PLAYERS, null, FOUR);
+    // X takes column 0 (0,4,8,12); O plays 1,2,3.
+    for (const [pid, index] of [['p1', 0], ['p2', 1], ['p1', 4], ['p2', 2], ['p1', 8], ['p2', 3], ['p1', 12]]) {
+      s = ttt.handleAction(s, pid, { type: 'move', payload: { index } }).state;
+    }
+    assert.equal(s.phase, 'RESULT');
+    assert.equal(s.winnerId, 'p1');
+    assert.deepEqual(s.winLine, [0, 4, 8, 12]);
+
+    // A drawn 4×4 position: no full line for either symbol.
+    // X O X O / X O X O / O X O X / O X O X — fill in an order that never wins early.
+    const target = 'XOXOXOXOOXOXOXOX';
+    const xs = [...target].map((c, i) => (c === 'X' ? i : -1)).filter((i) => i >= 0);
+    const os = [...target].map((c, i) => (c === 'O' ? i : -1)).filter((i) => i >= 0);
+    s = ttt.init(PLAYERS, null, FOUR);
+    for (let k = 0; k < 8; k++) {
+      s = ttt.handleAction(s, 'p1', { type: 'move', payload: { index: xs[k] } }).state;
+      if (k < 8) s = ttt.handleAction(s, 'p2', { type: 'move', payload: { index: os[k] } }).state;
+    }
+    assert.equal(s.phase, 'RESULT');
+    assert.equal(s.isDraw, true);
+    assert.equal(s.winnerId, null);
   });
 });

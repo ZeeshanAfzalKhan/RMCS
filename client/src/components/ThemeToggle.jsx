@@ -38,7 +38,7 @@ export default function ThemeToggle({ className = '' }) {
     <button
       type="button"
       onClick={toggle}
-      className={`inline-flex items-center justify-center w-10 h-10 rounded-tile text-muted hover:text-ink hover:bg-surface-2 transition ${className}`}
+      className={`inline-flex items-center justify-center w-10 h-10 rounded-full text-muted hover:text-ink hover:bg-surface/50 transition ${className}`}
       aria-label={dark ? 'Switch to day theme' : 'Switch to evening theme'}
       title={dark ? 'Day theme' : 'Evening theme'}
     >

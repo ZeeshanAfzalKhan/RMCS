@@ -1,4 +1,5 @@
 import { lazy } from 'react';
+import rules from './rules.js';
 
 /**
  * Template client metadata.
@@ -12,5 +13,6 @@ export default {
   icon: '🎮',
   playerCountLabel: '2–4 Players',
   accentColor: 'maroon',
+  rules, // full rules shown by the Rules button
   Board: lazy(() => import('./Board.jsx')),
 };

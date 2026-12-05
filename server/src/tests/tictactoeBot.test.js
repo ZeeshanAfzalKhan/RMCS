@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as ttt from '../games/tictactoe/index.js';
 import { winningMoves } from '../games/tictactoe/bot.js';
 import { seededRng } from './seededRng.js';
+import { cpuTimed } from './cpuTime.js';
 
 const PLAYERS = [{ id: 'p1' }, { id: 'p2' }];
 
@@ -105,5 +106,65 @@ describe('Tic-Tac-Toe bot', () => {
   it('returns null when the game is over', () => {
     const end = playGame({ p1: bot('hard'), p2: bot('hard') }, 1);
     assert.equal(ttt.botAction(ttt.viewFor(end, 'p1'), 'p1', 'hard', Math.random), null);
+  });
+});
+
+describe('Tic-Tac-Toe bot on 4×4', () => {
+  function play4(strategies, seed, xFirst = 'p1') {
+    const rng = seededRng(seed);
+    let state = ttt.init(PLAYERS, xFirst === 'p2' ? { roundNumber: 1, scores: new Map() } : null, { boardSize: 4 });
+    while (state.phase === 'PLAYING') {
+      const pid = state.turnPlayerId;
+      const action = strategies[pid](ttt.viewFor(state, pid), pid, rng);
+      const res = ttt.handleAction(state, pid, action);
+      assert.equal(res.error, undefined, `move rejected: ${res.error}`);
+      state = res.state;
+    }
+    return state;
+  }
+
+  it('every difficulty plays only legal moves to a finished game', () => {
+    for (const d of ['easy', 'medium', 'hard']) {
+      for (let seed = 1; seed <= 3; seed++) {
+        const end = play4({ p1: bot(d), p2: randomPlayer }, seed);
+        assert.equal(end.phase, 'RESULT');
+      }
+    }
+  });
+
+  it('medium and hard complete their own four and block the opponent', () => {
+    // X to move: X X X . on the top row → win at 3.
+    const s1 = { ...stateFrom('XXX.OO.O........'.slice(0, 16)), size: 4 };
+    s1.board = [...'XXX.OO.O........'].map((c) => (c === '.' ? null : c));
+    for (const d of ['medium', 'hard']) {
+      assert.equal(ttt.botAction(ttt.viewFor(s1, 'p1'), 'p1', d, seededRng(1)).payload.index, 3);
+    }
+    // X to move, O threatens column 3 (3,7,11 → 15).
+    const s2 = { ...stateFrom('X..OX..O...O.X..'), size: 4 };
+    for (const d of ['medium', 'hard']) {
+      assert.equal(ttt.botAction(ttt.viewFor(s2, 'p1'), 'p1', d, seededRng(2)).payload.index, 15);
+    }
+  });
+
+  it('hard never loses to random or medium, from either seat', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      for (const first of ['p1', 'p2']) {
+        const opp = seed % 2 ? randomPlayer : bot('medium');
+        const end = play4({ p1: bot('hard'), p2: opp }, seed, first);
+        assert.notEqual(end.winnerId, 'p2', `hard lost (seed ${seed}, ${first} first)`);
+      }
+    }
+  });
+
+  it('hard vs hard is a draw', () => {
+    const end = play4({ p1: bot('hard'), p2: bot('hard') }, 7);
+    assert.equal(end.isDraw, true);
+  });
+
+  it('a hard move stays inside the time budget', () => {
+    const s = ttt.init(PLAYERS, null, { boardSize: 4 });
+    const after = ttt.handleAction(s, 'p1', { type: 'move', payload: { index: 5 } }).state;
+    const { ms } = cpuTimed(() => ttt.botAction(ttt.viewFor(after, 'p2'), 'p2', 'hard', seededRng(3)));
+    assert.ok(ms < 250, `took ${ms} ms CPU`);
   });
 });

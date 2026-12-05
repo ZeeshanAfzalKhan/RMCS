@@ -1,6 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { getGame, listGames } from '../games/index.js';
+
+const CLIENT_GAMES = fileURLToPath(new URL('../../../client/src/games/', import.meta.url));
 
 describe('Game Registry Contract', () => {
   it('lists all registered games with valid meta', () => {
@@ -79,7 +83,10 @@ describe('Game Registry Contract', () => {
       const players = Array.from({ length: meta.minPlayers }, (_, i) => ({ id: `p${i + 1}` }));
       for (const difficulty of meta.bots.difficulties) {
         const state = game.init(players);
-        const actor = state.turnPlayerId ?? state.playerOrder[state.turnIndex];
+        const actor =
+          typeof game.currentActors === 'function'
+            ? game.currentActors(state)[0]
+            : state.turnPlayerId ?? state.playerOrder[state.turnIndex];
         const action = game.botAction(game.viewFor(state, actor), actor, difficulty, Math.random);
         const res = game.handleAction(state, actor, action);
         assert.equal(res.error, undefined, `${meta.id}/${difficulty}: ${res.error}`);
@@ -91,5 +98,18 @@ describe('Game Registry Contract', () => {
     const rmcs = getGame('rmcs');
     assert.equal(rmcs.botAction, undefined);
     assert.equal(rmcs.meta.bots, undefined);
+  });
+
+  it('every game has a client plugin with the same name and a rules sheet', () => {
+    for (const meta of listGames()) {
+      const dir = `${CLIENT_GAMES}${meta.id}/`;
+      assert.ok(fs.existsSync(`${dir}Board.jsx`), `${meta.id}: missing client Board.jsx`);
+      const clientMeta = fs.readFileSync(`${dir}meta.js`, 'utf8');
+      const nameLine = clientMeta.split(/\r?\n/).find((l) => l.trim().startsWith('name:')) ?? '';
+      assert.ok(nameLine.includes(meta.name), `${meta.id}: client name differs from server name "${meta.name}"`);
+      assert.ok(clientMeta.includes("import rules from './rules.js'") && /^\s*rules,/m.test(clientMeta), `${meta.id}: client meta does not pass rules`);
+      const rules = fs.readFileSync(`${dir}rules.js`, 'utf8');
+      assert.ok(rules.includes('"goal"') || rules.includes('goal:'), `${meta.id}: rules.js has no goal`);
+    }
   });
 });

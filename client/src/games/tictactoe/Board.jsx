@@ -50,6 +50,7 @@ export default function TicTacToeBoard({ view, me, send, room }) {
   const opponent = room.players.find((p) => p.id !== me?.id);
   const turnPlayer = room.players.find((p) => p.id === view.turnPlayerId);
   const winSet = new Set(view.winLine || []);
+  const size = view.size ?? Math.round(Math.sqrt(view.board.length));
 
   let statusText = '';
   let tone = 'neutral';
@@ -58,7 +59,7 @@ export default function TicTacToeBoard({ view, me, send, room }) {
     tone = 'paused';
   } else if (view.phase === 'PLAYING') {
     if (isMyTurn) {
-      statusText = `Your turn, you play ${view.mySymbol}`;
+      statusText = `Your turn, you play ${view.mySymbol}${size === 4 ? " · 4 in a row wins" : ""}`;
       tone = 'turn';
     } else if (turnPlayer?.isBot) {
       statusText = <BotThinking name={turnPlayer.name} />;
@@ -128,13 +129,17 @@ export default function TicTacToeBoard({ view, me, send, room }) {
     >
       <div className="fit-square p-1">
         <div
-          className="w-full h-full panel shadow-tray p-[4%] grid grid-cols-3 grid-rows-3 gap-[3%]"
+          className={`w-full h-full panel shadow-tray grid ${size === 4 ? 'p-[3%] gap-[2.25%]' : 'p-[4%] gap-[3%]'}`}
+          style={{
+            gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))`,
+            gridTemplateRows: `repeat(${size}, minmax(0, 1fr))`,
+          }}
           role="grid"
-          aria-label="Tic-Tac-Toe board"
+          aria-label={`Tic-Tac-Toe board, ${size} by ${size}, ${size} in a row wins`}
         >
           {view.board.map((cell, idx) => {
-            const row = Math.floor(idx / 3) + 1;
-            const col = (idx % 3) + 1;
+            const row = Math.floor(idx / size) + 1;
+            const col = (idx % size) + 1;
             const isWinningCell = winSet.has(idx);
             const canPlay = isMyTurn && cell === null && !submitting;
 

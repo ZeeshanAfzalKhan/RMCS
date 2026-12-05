@@ -1,21 +1,33 @@
-import { checkWinner, isBoardFull } from './engine.js';
+import { ALLOWED_SIZES, DEFAULT_SIZE, normalizeSize, checkWinner, isBoardFull } from './engine.js';
 export { botAction } from './bot.js';
 
 export const meta = {
   id: 'tictactoe',
   name: 'Tic-Tac-Toe',
-  tagline: 'Classic 3×3 ink-on-parchment duel of X and O',
+  tagline: 'Ink-on-parchment duel of X and O, on the classic 3×3 or a tougher 4×4',
   icon: '⭕',
   minPlayers: 2,
   maxPlayers: 2,
   bots: { supported: true, difficulties: ['easy', 'medium', 'hard'], default: 'medium' },
+  options: [
+    {
+      id: 'boardSize',
+      label: 'Board',
+      type: 'select',
+      default: DEFAULT_SIZE,
+      choices: ALLOWED_SIZES,
+      choiceLabels: { 3: '3×3 · 3 in a row', 4: '4×4 · 4 in a row' },
+    },
+  ],
 };
 
 /**
  * Initialize a new Tic-Tac-Toe round.
  * Alternates the starting player ('X') each round and preserves cumulative win counts.
+ * `options.boardSize` is 3 (3 in a row) or 4 (4 in a row on a 4×4 board).
  */
-export function init(players, previousState = null) {
+export function init(players, previousState = null, options = {}) {
+  const size = normalizeSize(options?.boardSize ?? previousState?.size);
   const playerOrder = players.map((p) => p.id);
   const roundNumber = (previousState?.roundNumber ?? 0) + 1;
   const starterIdx = (roundNumber - 1) % playerOrder.length;
@@ -39,7 +51,8 @@ export function init(players, previousState = null) {
     roundNumber,
     playerOrder,
     symbols,
-    board: Array(9).fill(null),
+    size,
+    board: Array(size * size).fill(null),
     turnPlayerId: starterId,
     winnerId: null,
     winLine: null,
@@ -71,7 +84,7 @@ export function handleAction(state, playerId, action) {
   }
 
   const index = action.payload?.index;
-  if (!Number.isInteger(index) || index < 0 || index > 8) {
+  if (!Number.isInteger(index) || index < 0 || index >= state.board.length) {
     return { error: 'Invalid cell index.' };
   }
 
@@ -133,6 +146,7 @@ export function viewFor(state, playerId) {
   return {
     phase: state.phase,
     roundNumber: state.roundNumber,
+    size: state.size ?? Math.round(Math.sqrt(state.board.length)),
     board: state.board,
     symbols: state.symbols,
     mySymbol: state.symbols[playerId] ?? null,

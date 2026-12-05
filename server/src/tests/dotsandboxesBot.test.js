@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import * as dab from '../games/dotsandboxes/index.js';
 import { seededRng } from './seededRng.js';
+import { cpuTimed } from './cpuTime.js';
 
 const DIFFS = ['easy', 'medium', 'hard'];
 const players = (k) => Array.from({ length: k }, (_, i) => ({ id: `p${i + 1}` }));
@@ -47,9 +48,7 @@ function playRound({ seats, gridSize = 5, seed = 1, onMove }) {
     assert.ok(guard++ < 1000, 'runaway game');
     const pid = state.playerOrder[state.turnIndex];
     const view = dab.viewFor(state, pid);
-    const t0 = Date.now();
-    const action = dab.botAction(view, pid, seats[pid], rng);
-    const ms = Date.now() - t0;
+    const { result: action, ms } = cpuTimed(() => dab.botAction(view, pid, seats[pid], rng));
     assert.ok(ms < 200, `${seats[pid]} took ${ms}ms on ${gridSize}×${gridSize}`);
     onMove?.(state, pid, action, seats[pid]);
     const res = dab.handleAction(state, pid, action);

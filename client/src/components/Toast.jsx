@@ -24,7 +24,7 @@ function ToastItem({ toast, onRemove }) {
   const type = TONE[toast.type] ? toast.type : 'info';
   return (
     <div
-      className={`pointer-events-auto animate-pop-in flex items-center gap-3 w-full rounded-tile border-l-4 border bg-surface shadow-lift pl-3 pr-1 py-1.5 ${TONE[type]}`}
+      className={`pointer-events-auto animate-pop-in flex items-center gap-3 w-full rounded-tile border-l-4 border glass-sheet shadow-lift pl-3 pr-1 py-1.5 ${TONE[type]}`}
       role={type === 'error' ? 'alert' : 'status'}
     >
       <span className={`w-2 h-2 rounded-full flex-shrink-0 ${DOT[type]}`} aria-hidden="true" />
