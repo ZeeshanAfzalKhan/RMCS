@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { getClientGame } from '../games/registry.js';
 import { useGame, getRememberedName } from '../context/GameContext.jsx';
 import GameArt from '../components/GameArt.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
+import usePageTitle from '../components/usePageTitle.js';
 import RulesButton from '../components/RulesSheet.jsx';
 import { ConnectionDot } from './HubPage.jsx';
 
@@ -13,12 +14,24 @@ export default function GameLandingPage() {
   const { connected, createRoom, joinRoom, addToast } = useGame();
 
   const game = getClientGame(gameId);
+  usePageTitle(game ? `${game.name} — create or join a room` : null);
 
   const [tab, setTab] = useState('create');
   const [name, setName] = useState(getRememberedName);
   const [roomCode, setRoomCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [localError, setLocalError] = useState('');
+  // Which field the error belongs to, so it can be marked and focused.
+  const [errorField, setErrorField] = useState(null); // 'name' | 'code' | null
+  const nameRef = useRef(null);
+  const codeRef = useRef(null);
+
+  function fail(message, field = null) {
+    setLocalError(message);
+    setErrorField(field);
+    if (field === 'name') nameRef.current?.focus();
+    if (field === 'code') codeRef.current?.focus();
+  }
 
   useEffect(() => {
     if (!game) {
@@ -31,24 +44,26 @@ export default function GameLandingPage() {
 
   async function handleCreate(e) {
     e.preventDefault();
-    if (!name.trim()) return setLocalError('Enter your name to create a room.');
+    if (!name.trim()) return fail('Enter your name to create a room.', 'name');
     setLoading(true);
     setLocalError('');
+    setErrorField(null);
     const res = await createRoom({ name: name.trim(), gameId: game.id });
     setLoading(false);
     if (res?.ok) {
       navigate(`/room/${res.roomCode}`);
     } else {
-      setLocalError(res?.error || 'Could not create the room. Try again.');
+      fail(res?.error || 'Could not create the room. Try again.', /name/i.test(res?.error ?? '') ? 'name' : null);
     }
   }
 
   async function handleJoin(e) {
     e.preventDefault();
-    if (!name.trim()) return setLocalError('Enter your name to join.');
-    if (!roomCode.trim()) return setLocalError('Enter the 4-letter room code from the host.');
+    if (!name.trim()) return fail('Enter your name to join.', 'name');
+    if (!roomCode.trim()) return fail('Enter the 4-letter room code from the host.', 'code');
     setLoading(true);
     setLocalError('');
+    setErrorField(null);
     const res = await joinRoom({
       name: name.trim(),
       roomCode: roomCode.trim().toUpperCase(),
@@ -61,13 +76,15 @@ export default function GameLandingPage() {
       }
       navigate(`/room/${res.roomCode}`);
     } else {
-      setLocalError(res?.error || 'Could not join the room. Check the code and try again.');
+      const err = res?.error || 'Could not join the room. Check the code and try again.';
+      fail(err, /name/i.test(err) ? 'name' : /room|code/i.test(err) ? 'code' : null);
     }
   }
 
   function switchTab(next) {
     setTab(next);
     setLocalError('');
+    setErrorField(null);
   }
 
   const tabClass = (active) =>
@@ -124,6 +141,9 @@ export default function GameLandingPage() {
               </label>
               <input
                 id="player-name"
+                ref={nameRef}
+                aria-invalid={errorField === 'name' || undefined}
+                aria-describedby={errorField === 'name' ? 'landing-error' : undefined}
                 type="text"
                 className="input-field"
                 placeholder="Up to 16 characters"
@@ -142,6 +162,9 @@ export default function GameLandingPage() {
                 </label>
                 <input
                   id="room-code"
+                  ref={codeRef}
+                  aria-invalid={errorField === 'code' || undefined}
+                  aria-describedby={errorField === 'code' ? 'landing-error' : undefined}
                   type="text"
                   inputMode="text"
                   autoCapitalize="characters"
@@ -157,7 +180,7 @@ export default function GameLandingPage() {
             )}
 
             {localError && (
-              <p className="text-danger text-sm bg-danger/10 border border-danger/30 rounded-tile px-3 py-2" role="alert">
+              <p id="landing-error" className="text-danger text-sm bg-danger/10 border border-danger/30 rounded-tile px-3 py-2" role="alert">
                 {localError}
               </p>
             )}

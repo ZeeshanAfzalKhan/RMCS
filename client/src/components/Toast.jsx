@@ -13,8 +13,9 @@ const DOT = {
   error: 'bg-danger',
 };
 
-// Errors stay long enough to read; hovering or focusing a toast holds it.
-const DURATION_MS = { error: 8000, warning: 6000, info: 4500, success: 4000 };
+// Errors stay until dismissed (WCAG 2.2.1); others linger long enough to
+// read, and hovering or focusing a toast holds it.
+const DURATION_MS = { error: null, warning: 7000, info: 5000, success: 4000 };
 
 function ToastItem({ toast, onRemove }) {
   const timer = useRef(null);
@@ -22,6 +23,7 @@ function ToastItem({ toast, onRemove }) {
 
   const start = useCallback(() => {
     clearTimeout(timer.current);
+    if (DURATION_MS[type] == null) return;
     timer.current = setTimeout(() => onRemove(toast.id), DURATION_MS[type]);
   }, [toast.id, type, onRemove]);
   const hold = () => clearTimeout(timer.current);
@@ -38,9 +40,9 @@ function ToastItem({ toast, onRemove }) {
       onFocus={hold}
       onBlur={start}
       className={`pointer-events-auto animate-pop-in flex items-center gap-3 w-full rounded-tile border-l-4 border glass-sheet shadow-lift pl-3 pr-1 py-1.5 ${TONE[type]}`}
-      role={type === 'error' ? 'alert' : 'status'}
     >
       <span className={`w-2 h-2 rounded-full flex-shrink-0 ${DOT[type]}`} aria-hidden="true" />
+      {type === 'error' && <span className="sr-only">Error: </span>}
       <p className="text-sm flex-1 py-1">{toast.message}</p>
       <button
         onClick={() => onRemove(toast.id)}
@@ -50,6 +52,27 @@ function ToastItem({ toast, onRemove }) {
         ✕
       </button>
     </div>
+  );
+}
+
+/**
+ * Screen-reader side of the toasts: two regions that are always in the DOM
+ * (so updates are reliably announced). Errors go to the assertive alert
+ * region, everything else to the polite status region.
+ */
+export function ToastAnnouncer({ toasts }) {
+  const latest = (pred) => [...toasts].reverse().find(pred);
+  const error = latest((t) => t.type === 'error');
+  const other = latest((t) => t.type !== 'error');
+  return (
+    <>
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {other ? <span key={other.id}>{other.message}</span> : null}
+      </div>
+      <div className="sr-only" role="alert" aria-atomic="true">
+        {error ? <span key={error.id}>Error: {error.message}</span> : null}
+      </div>
+    </>
   );
 }
 

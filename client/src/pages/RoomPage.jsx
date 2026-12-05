@@ -5,6 +5,7 @@ import { getClientGame } from '../games/registry.js';
 import Lobby from '../components/Lobby.jsx';
 import BoardErrorBoundary from '../components/BoardErrorBoundary.jsx';
 import LeaveButton from '../components/LeaveButton.jsx';
+import usePageTitle from '../components/usePageTitle.js';
 
 /**
  * Boards only re-render when their own props change — not when a toast,
@@ -111,6 +112,7 @@ function JoinFromLink({ code }) {
   const [name, setName] = useState(getRememberedName);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  usePageTitle(`Join room ${code}`);
 
   async function handleSubmit(e) {
     e.preventDefault();

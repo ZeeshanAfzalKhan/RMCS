@@ -4,6 +4,7 @@ import BotBadge from './BotBadge.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
 import RulesButton from './RulesSheet.jsx';
 import LeaveButton, { ConfirmDialog } from './LeaveButton.jsx';
+import usePageTitle from './usePageTitle.js';
 
 /** Announce bots joining/leaving for screen readers. */
 function useBotAnnouncement(players) {
@@ -38,6 +39,7 @@ export default function Lobby({ onLeave }) {
   const [botDifficulty, setBotDifficulty] = useState(null);
   const [botBusy, setBotBusy] = useState(false);
   const botAnnouncement = useBotAnnouncement(room?.players);
+  usePageTitle(room ? `Lobby · Room ${room.code} · ${room.gameMeta?.name ?? 'Game'}` : null);
 
   if (!room) return null;
 

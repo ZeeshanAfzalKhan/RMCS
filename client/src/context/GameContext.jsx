@@ -151,10 +151,8 @@ function reducer(state, action) {
       const id = ++toastSeq;
       return {
         ...state,
-        toasts: [
-          ...state.toasts,
-          { id, message: action.message, type: action.toastType || 'info' },
-        ],
+        // Keep the newest 4 so persistent errors can't fill the screen.
+        toasts: [...state.toasts, { id, message: action.message, type: action.toastType || 'info' }].slice(-4),
       };
     }
 

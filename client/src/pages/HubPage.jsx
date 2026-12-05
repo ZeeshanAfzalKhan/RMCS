@@ -4,6 +4,7 @@ import { listClientGames, getClientGame } from '../games/registry.js';
 import { useGame, getRecentGames } from '../context/GameContext.jsx';
 import GameArt from '../components/GameArt.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
+import usePageTitle from '../components/usePageTitle.js';
 
 export function ConnectionDot({ connected }) {
   return (
@@ -86,6 +87,7 @@ function JoinByCode() {
 
 export default function HubPage() {
   const { connected } = useGame();
+  usePageTitle('Game Parlour — play classic games with friends');
   const games = listClientGames();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');

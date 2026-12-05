@@ -59,14 +59,23 @@ export default function StallNotice() {
     <>
       <div
         className="pointer-events-auto animate-pop-in flex items-center gap-2 w-full rounded-tile border border-warn/50 glass-sheet shadow-lift pl-3 pr-1 py-1.5"
-        role="status"
       >
         <span className="w-2 h-2 rounded-full bg-warn animate-pulse-soft flex-shrink-0" aria-hidden="true" />
-        <p className="text-sm flex-1 py-1">
+        {/* The ticking clock is hidden from screen readers (it would be read
+            every second); they get one stable sentence instead. */}
+        <p className="text-sm flex-1 py-1" aria-hidden="true">
           Waiting on <strong>{target.name}</strong>
           {target.connected ? ` for ${formatWait(waited)}` : ' — they lost connection'}.
         </p>
-        <button type="button" className="btn-secondary min-h-[40px] px-3 text-sm" onClick={() => setConfirming(target)}>
+        <p className="sr-only" role="status">
+          {`Waiting on ${target.name}${target.connected ? ' for over a minute' : ', who lost connection'}. You can remove them.`}
+        </p>
+        <button
+          type="button"
+          className="btn-secondary min-h-[40px] px-3 text-sm"
+          onClick={() => setConfirming(target)}
+          aria-label={`Remove ${target.name}`}
+        >
           Remove
         </button>
         <button

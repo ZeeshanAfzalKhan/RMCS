@@ -12,7 +12,6 @@ export default function HostChangedBanner({ info, onDismiss }) {
   return (
     <div
       className="pointer-events-auto animate-pop-in flex items-center gap-3 w-full rounded-tile border border-brass/60 glass-sheet shadow-lift pl-3 pr-1 py-1.5"
-      role="status"
     >
       <span className="text-lg flex-shrink-0" aria-hidden="true">👑</span>
       <p className="text-sm flex-1 py-1">

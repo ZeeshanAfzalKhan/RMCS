@@ -177,8 +177,9 @@
     text-wrap: balance;
   }
 
+  /* brass-ink: 4.7:1+ on every light background (plain brass dips to 2.6:1). */
   *:focus-visible {
-    outline: 3px solid rgb(var(--brass));
+    outline: 3px solid rgb(var(--brass-ink));
     outline-offset: 2px;
     border-radius: 6px;
   }
@@ -626,3 +627,40 @@
 }
 .die-land { transform-box: fill-box; transform-origin: center; animation: die-land 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 @media (prefers-reduced-motion: reduce) { .die-tumble, .die-land { animation: none; } }
+
+/* "Skip to board": hidden until keyboard focus, then pinned top-left above the header. */
+.skip-link {
+  position: absolute;
+  left: 0.75rem;
+  top: 0.5rem;
+  z-index: 60;
+  transform: translateY(-200%);
+  padding: 0.6rem 1rem;
+  border-radius: 9999px;
+  font-weight: 700;
+  background: rgb(var(--surface));
+  color: rgb(var(--ink));
+  box-shadow: 0 6px 18px -8px rgb(var(--shadow) / 0.6);
+  outline: 3px solid rgb(var(--brass));
+}
+.skip-link:focus {
+  transform: none;
+}
+
+/* Windows High Contrast / forced colours: glass fills and shadows vanish, so
+   give controls and panels real edges and keep focus in the system colour. */
+@media (forced-colors: active) {
+  .btn,
+  .panel,
+  .input-field,
+  .glass-sheet,
+  .chip {
+    border: 1px solid CanvasText;
+  }
+  *:focus-visible {
+    outline: 3px solid Highlight;
+  }
+  .skip-link {
+    border: 2px solid CanvasText;
+  }
+}
