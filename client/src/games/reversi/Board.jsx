@@ -4,6 +4,7 @@ import PlayerChip from '../../components/PlayerChip.jsx';
 import Scoreboard from '../../components/Scoreboard.jsx';
 import ResultModal, { ResultHeadline } from '../../components/ResultModal.jsx';
 import { BotThinking } from '../../components/BotBadge.jsx';
+import useGameAction from '../shared/useGameAction.js';
 
 const SIZE = 8;
 const COLS = 'ABCDEFGH';
@@ -58,7 +59,7 @@ function squareName(idx) {
 }
 
 export default function ReversiBoard({ view, me, send, room }) {
-  const [submitting, setSubmitting] = useState(false);
+  const { submitting, act } = useGameAction(send);
   const [hover, setHover] = useState(null);
 
   if (!view || !room) return null;
@@ -112,10 +113,8 @@ export default function ReversiBoard({ view, me, send, room }) {
 
   async function handlePlace(index) {
     if (!legal.has(index) || submitting) return;
-    setSubmitting(true);
     setHover(null);
-    await send('place', { index });
-    setSubmitting(false);
+    await act('place', { index });
   }
 
   const enrichedPlayers = room.players.map((p) => ({ ...p, score: view.scores?.[p.id] ?? p.score ?? 0 }));
@@ -153,7 +152,7 @@ export default function ReversiBoard({ view, me, send, room }) {
       round={view.roundNumber}
       rail={rail}
       overlay={
-        <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} rematchLabel="Rematch">
+        <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} revealDelayMs={view.abortedReason ? 0 : undefined} rematchLabel="Rematch">
           <ResultHeadline
             tone={view.abortedReason ? 'warn' : isWin ? 'win' : isLoss ? 'loss' : 'neutral'}
             icon={view.abortedReason ? '⚠️' : isWin ? '🏆' : isLoss ? '🪶' : '🤝'}
@@ -189,8 +188,9 @@ export default function ReversiBoard({ view, me, send, room }) {
                       key={idx}
                       type="button"
                       role="gridcell"
-                      disabled={!canPlay}
-                      onClick={() => handlePlace(idx)}
+                      // aria-disabled keeps keyboard focus on the square after a move.
+                      aria-disabled={!canPlay}
+                      onClick={() => canPlay && handlePlace(idx)}
                       onMouseEnter={() => canPlay && setHover(idx)}
                       onFocus={() => canPlay && setHover(idx)}
                       onBlur={() => setHover(null)}

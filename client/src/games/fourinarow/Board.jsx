@@ -1,4 +1,5 @@
 import React, { useId, useRef, useState } from 'react';
+import useGameAction from '../shared/useGameAction.js';
 import GameFrame from '../../components/GameFrame.jsx';
 import PlayerChip from '../../components/PlayerChip.jsx';
 import Scoreboard from '../../components/Scoreboard.jsx';
@@ -48,7 +49,7 @@ function DiscToken({ color }) {
 }
 
 export default function FourInARowBoard({ view, me, send, room }) {
-  const [submitting, setSubmitting] = useState(false);
+  const { submitting, act } = useGameAction(send);
   const [hoverCol, setHoverCol] = useState(null);
   const colRefs = useRef([]);
   const maskId = `fiar-holes-${useId().replace(/:/g, '')}`;
@@ -96,10 +97,8 @@ export default function FourInARowBoard({ view, me, send, room }) {
 
   async function drop(col) {
     if (!canAct || landingRow(board, cols, rows, col) < 0) return;
-    setSubmitting(true);
     setHoverCol(null);
-    await send('drop', { col });
-    setSubmitting(false);
+    await act('drop', { col });
   }
 
   function handleKeyDown(e, col) {
@@ -145,7 +144,7 @@ export default function FourInARowBoard({ view, me, send, room }) {
       round={view.roundNumber}
       rail={rail}
       overlay={
-        <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} rematchLabel="Rematch">
+        <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} revealDelayMs={view.abortedReason ? 0 : undefined} rematchLabel="Rematch">
           <ResultHeadline
             tone={view.abortedReason ? 'warn' : isWin ? 'win' : isLoss ? 'loss' : 'neutral'}
             icon={view.abortedReason ? '⚠️' : isWin ? '🏆' : isLoss ? '🪶' : '🤝'}
@@ -226,8 +225,33 @@ export default function FourInARowBoard({ view, me, send, room }) {
             />
           ))}
 
+          {(() => {
+            // Strike through the winning four (index order runs end to end).
+            if (view.phase !== 'RESULT' || winSet.size < 2) return null;
+            const line = [...winSet].sort((a, b) => a - b);
+            const [a, b] = [line[0], line[line.length - 1]];
+            const p = { x1: cx(a % cols), y1: cy(Math.floor(a / cols)), x2: cx(b % cols), y2: cy(Math.floor(b / cols)) };
+            return (
+              <g pointerEvents="none">
+                <line {...p} pathLength="100" stroke="black" strokeOpacity="0.35" strokeWidth="11" strokeLinecap="round" className="win-strike" />
+                <line {...p} pathLength="100" strokeWidth="6" strokeLinecap="round" className="stroke-brass win-strike" />
+              </g>
+            );
+          })()}
           {last && view.phase === 'PLAYING' && (
             <circle cx={cx(last.col)} cy={cy(last.row)} r="3" className="fill-on-lacquer/80" />
+          )}
+          {last && view.phase === 'RESULT' && !view.abortedReason && (
+            <circle
+              cx={cx(last.col)}
+              cy={cy(last.row)}
+              r={HOLE + 6}
+              fill="none"
+              className="stroke-lacquer last-move-pulse"
+              strokeWidth="3"
+              strokeDasharray="4 3"
+              pointerEvents="none"
+            />
           )}
           {[...winSet].map((i) => (
             <circle

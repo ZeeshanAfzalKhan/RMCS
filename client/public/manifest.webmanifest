@@ -1,0 +1,10 @@
+{
+  "name": "Game Parlour",
+  "short_name": "Parlour",
+  "description": "Classic board, dice and party games to play online with friends or the computer.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F6EADA",
+  "theme_color": "#962228",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

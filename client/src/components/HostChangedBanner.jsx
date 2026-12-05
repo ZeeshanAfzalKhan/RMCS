@@ -20,7 +20,7 @@ export default function HostChangedBanner({ info, onDismiss }) {
       </p>
       <button
         onClick={onDismiss}
-        className="flex-shrink-0 w-9 h-9 rounded-md text-muted hover:text-ink hover:bg-surface-2"
+        className="flex-shrink-0 w-10 h-10 rounded-md text-muted hover:text-ink hover:bg-surface-2"
         aria-label="Dismiss host change notice"
       >
         ✕

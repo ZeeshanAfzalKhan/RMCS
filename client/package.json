@@ -1,7 +1,7 @@
 {
-  "name": "rmcs-client",
+  "name": "game-parlour-client",
   "version": "1.0.0",
-  "description": "Raja-Mantri-Chor-Sipahi game client",
+  "description": "Game Parlour web client",
   "type": "module",
   "scripts": {
     "dev": "vite",

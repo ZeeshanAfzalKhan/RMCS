@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import { io } from 'socket.io-client';
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:3000';
@@ -64,8 +64,10 @@ export function SocketProvider({ children }) {
     [socket]
   );
 
+  const value = useMemo(() => ({ socket, connected, emit, on, off }), [socket, connected, emit, on, off]);
+
   return (
-    <SocketContext.Provider value={{ socket, connected, emit, on, off }}>
+    <SocketContext.Provider value={value}>
       {children}
     </SocketContext.Provider>
   );

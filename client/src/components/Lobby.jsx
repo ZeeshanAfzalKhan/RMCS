@@ -3,6 +3,7 @@ import { useGame } from '../context/GameContext.jsx';
 import BotBadge from './BotBadge.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
 import RulesButton from './RulesSheet.jsx';
+import LeaveButton, { ConfirmDialog } from './LeaveButton.jsx';
 
 /** Announce bots joining/leaving for screen readers. */
 function useBotAnnouncement(players) {
@@ -26,9 +27,13 @@ function useBotAnnouncement(players) {
 const capitalize = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 export default function Lobby({ onLeave }) {
-  const { state, startGame, updateRoomOptions, addBot, removeBot } = useGame();
+  const { state, startGame, updateRoomOptions, addBot, removeBot, kickPlayer } = useGame();
+  const [removingId, setRemovingId] = useState(null); // request in flight
+  const [confirmKick, setConfirmKick] = useState(null); // human awaiting confirmation
   const { room, playerId } = state;
   const [copied, setCopied] = useState(false);
+  const copiedTimer = useRef(null);
+  useEffect(() => () => clearTimeout(copiedTimer.current), []);
   const [loading, setLoading] = useState(false);
   const [botDifficulty, setBotDifficulty] = useState(null);
   const [botBusy, setBotBusy] = useState(false);
@@ -51,6 +56,14 @@ export default function Lobby({ onLeave }) {
   const isFull = playerCount >= maxPlayers;
   const missing = Math.max(0, minPlayers - playerCount);
 
+  async function handleRemove(p) {
+    if (removingId) return;
+    setRemovingId(p.id);
+    await (p.isBot ? removeBot(p.id) : kickPlayer(p.id));
+    setRemovingId(null);
+    setConfirmKick(null);
+  }
+
   async function handleAddBot() {
     setBotBusy(true);
     await addBot(selectedDifficulty);
@@ -63,11 +76,27 @@ export default function Lobby({ onLeave }) {
     setLoading(false);
   }
 
-  function copyCode() {
-    navigator.clipboard?.writeText(code).then(() => {
+  // The link opens this room directly; a new visitor is asked for a name there.
+  const inviteUrl = `${window.location.origin}/room/${code}`;
+
+  async function shareInvite() {
+    const text = `Join my ${gameMeta?.name ?? 'game'} table at Game Parlour — room ${code}`;
+    if (navigator.share && window.matchMedia?.('(pointer: coarse)').matches) {
+      try {
+        await navigator.share({ title: 'Game Parlour', text, url: inviteUrl });
+        return;
+      } catch (err) {
+        if (err?.name === 'AbortError') return; // user closed the share sheet
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    });
+      clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard blocked (e.g. insecure origin): the code on screen still works.
+    }
   }
 
   const readiness = canStart
@@ -96,14 +125,17 @@ export default function Lobby({ onLeave }) {
           {/* Room code */}
           <section className="panel p-4 sm:p-5 flex items-center justify-between gap-4" aria-label="Room code">
             <div className="min-w-0">
-              <p className="text-sm text-muted">Share this code to invite friends</p>
+              <p className="text-sm text-muted">Send the invite link, or share this code</p>
               <p className="font-display font-black text-lacquer tracking-[0.2em] leading-none mt-1 text-[clamp(2.25rem,9vw,3.5rem)]">
                 {code}
               </p>
             </div>
-            <button onClick={copyCode} className="btn-secondary flex-shrink-0" aria-label="Copy room code">
-              {copied ? 'Copied' : 'Copy'}
+            <button onClick={shareInvite} className="btn-secondary flex-shrink-0" aria-label="Share invite link">
+              {copied ? 'Link copied' : 'Invite'}
             </button>
+            <span className="sr-only" aria-live="polite">
+              {copied ? 'Invite link copied to clipboard' : ''}
+            </span>
           </section>
 
           {/* Seats */}
@@ -138,13 +170,15 @@ export default function Lobby({ onLeave }) {
                   {p.isBot && <BotBadge difficulty={p.difficulty} />}
                   {p.isHost && <span className="chip bg-brass/20 text-ink border border-brass/50">Host</span>}
                   {!p.connected && <span className="chip bg-danger/15 text-danger">offline</span>}
-                  {p.isBot && isHost && (
+                  {isHost && p.id !== playerId && (
                     <button
                       type="button"
-                      onClick={() => removeBot(p.id)}
-                      className="w-9 h-9 rounded-md flex-shrink-0 text-muted hover:text-danger hover:bg-danger/10"
+                      onClick={() => (p.isBot ? handleRemove(p) : setConfirmKick(p))}
+                      disabled={removingId === p.id}
+                      aria-busy={removingId === p.id}
+                      className="w-10 h-10 rounded-md flex-shrink-0 text-muted hover:text-danger hover:bg-danger/10 disabled:opacity-50"
                       aria-label={`Remove ${p.name}`}
-                      title="Remove bot"
+                      title={p.isBot ? 'Remove bot' : 'Remove player'}
                     >
                       ✕
                     </button>
@@ -226,8 +260,9 @@ export default function Lobby({ onLeave }) {
                       className="grid gap-1.5"
                       style={{ gridTemplateColumns: `repeat(${Math.min(opt.choices.length, 4)}, minmax(0, 1fr))` }}
                     >
-                      {opt.choices.map((choice) => {
+                      {opt.choices.map((choice, ci) => {
                         const selected = currentVal === choice;
+                        const hasSelection = opt.choices.includes(currentVal);
                         return (
                           <button
                             key={String(choice)}
@@ -235,6 +270,16 @@ export default function Lobby({ onLeave }) {
                             role="radio"
                             aria-checked={selected}
                             disabled={!isHost}
+                            // Radio group pattern: one Tab stop, arrows move and select.
+                            tabIndex={selected || (!hasSelection && ci === 0) ? 0 : -1}
+                            onKeyDown={(e) => {
+                              const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+                              if (!step || !isHost) return;
+                              e.preventDefault();
+                              const next = (ci + step + opt.choices.length) % opt.choices.length;
+                              e.currentTarget.parentElement?.children[next]?.focus();
+                              updateRoomOptions({ [opt.id]: opt.choices[next] });
+                            }}
                             onClick={() => updateRoomOptions({ [opt.id]: choice })}
                             className={`min-h-[44px] rounded-tile text-sm font-bold border transition ${
                               selected
@@ -263,9 +308,15 @@ export default function Lobby({ onLeave }) {
           <p className="hidden sm:block flex-1 text-sm text-muted" aria-live="polite">
             {readiness}
           </p>
-          <button className="btn-secondary" onClick={onLeave}>
-            Leave
-          </button>
+          <LeaveButton
+            onLeave={onLeave}
+            title="Leave this room?"
+            body={
+              isHost && players.some((p) => p.id !== playerId && !p.isBot)
+                ? "You'll give up your seat and someone else becomes the host."
+                : "You'll give up your seat. You can join again with the room code."
+            }
+          />
           {isHost ? (
             <button
               className="btn-primary flex-1 sm:flex-none sm:min-w-[12rem]"
@@ -283,6 +334,18 @@ export default function Lobby({ onLeave }) {
           </span>
         </div>
       </footer>
+      {confirmKick && (
+        <ConfirmDialog
+          title={`Remove ${confirmKick.name}?`}
+          body="They'll leave the room. They can join again with the room code."
+          confirmLabel="Remove"
+          cancelLabel="Cancel"
+          busyLabel="Removing…"
+          busy={removingId === confirmKick.id}
+          onConfirm={() => handleRemove(confirmKick)}
+          onCancel={() => setConfirmKick(null)}
+        />
+      )}
     </div>
   );
 }

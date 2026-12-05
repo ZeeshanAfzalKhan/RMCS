@@ -1,20 +1,10 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useGame } from '../context/GameContext.jsx';
+import LeaveButton from './LeaveButton.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
 import RulesButton from './RulesSheet.jsx';
 
 /** Compact top bar used on every in-game screen. */
 export default function RoomHeader({ gameMeta, roomCode, onLeave }) {
-  const { leaveRoom } = useGame();
-  const navigate = useNavigate();
-
-  async function handleLeave() {
-    if (onLeave) return onLeave();
-    await leaveRoom();
-    navigate('/');
-  }
-
   return (
     <header className="pt-safe px-safe pb-2 relative z-10 border-b glass-bar">
       <div className="max-w-6xl mx-auto flex items-center gap-2 sm:gap-3">
@@ -35,9 +25,7 @@ export default function RoomHeader({ gameMeta, roomCode, onLeave }) {
         <div className="ml-auto flex items-center gap-1 flex-shrink-0">
           <RulesButton gameId={gameMeta?.id} />
           <ThemeToggle />
-          <button className="btn-secondary min-h-[40px] px-3 text-sm" onClick={handleLeave}>
-            Leave
-          </button>
+          <LeaveButton className="btn-secondary min-h-[40px] px-3 text-sm" onLeave={onLeave} />
         </div>
       </div>
     </header>

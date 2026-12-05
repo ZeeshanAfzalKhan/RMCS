@@ -5,6 +5,7 @@ import Scoreboard from '../../components/Scoreboard.jsx';
 import ResultModal, { ResultHeadline } from '../../components/ResultModal.jsx';
 import { BotThinking } from '../../components/BotBadge.jsx';
 import Die from '../../components/Die.jsx';
+import useGameAction from '../shared/useGameAction.js';
 
 const isRaise = (bid, cur) => !cur || bid.quantity > cur.quantity || (bid.quantity === cur.quantity && bid.face > cur.face);
 const matches = (v, face, wild) => v === face || (wild && v === 1 && face !== 1);
@@ -57,7 +58,7 @@ function Reveal({ reveal, nameOf, compact = false }) {
 }
 
 export default function LiarsDiceBoard({ view, me, send, room }) {
-  const [submitting, setSubmitting] = useState(false);
+  const { submitting, act } = useGameAction(send);
   const [quantity, setQuantity] = useState(1);
   const [face, setFace] = useState(null);
 
@@ -121,9 +122,7 @@ export default function LiarsDiceBoard({ view, me, send, room }) {
 
   async function submit(type, payload) {
     if (!canAct) return;
-    setSubmitting(true);
-    await send(type, payload);
-    setSubmitting(false);
+    await act(type, payload);
   }
 
   // ── Player rail ────────────────────────────────────────────────
@@ -157,7 +156,7 @@ export default function LiarsDiceBoard({ view, me, send, room }) {
   const enrichedPlayers = room.players.map((p) => ({ ...p, score: view.scores?.[p.id] ?? p.score ?? 0 }));
   const isWinner = view.winnerId === me?.id;
   const overlay = (
-    <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} rematchLabel="Next Round">
+    <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} revealDelayMs={view.abortedReason ? 0 : undefined} rematchLabel="Next Round">
       <ResultHeadline tone={view.abortedReason ? 'warn' : isWinner ? 'win' : 'loss'} icon={view.abortedReason ? '⚠️' : isWinner ? '🎉' : '🎲'}>
         {status}
       </ResultHeadline>
@@ -213,7 +212,7 @@ export default function LiarsDiceBoard({ view, me, send, room }) {
           className="rounded-panel border-2 border-brass/70 bg-peacock/15 shadow-tray px-3 py-2 flex items-center gap-3"
           aria-label="Your dice"
         >
-          <span className="text-[0.7rem] font-bold uppercase tracking-wide text-brass flex-shrink-0 w-10 leading-tight">Your cup</span>
+          <span className="text-[0.7rem] font-bold uppercase tracking-wide text-brass-ink flex-shrink-0 w-10 leading-tight">Your cup</span>
           <div className="flex-1 flex gap-1.5 justify-center flex-wrap">
             {myDice.length ? (
               myDice.map((v, i) => (

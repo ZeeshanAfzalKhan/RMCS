@@ -1,20 +1,101 @@
-import React, { createContext, useContext, useReducer, useEffect, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useReducer, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useSocket } from './SocketContext.jsx';
 
 const PLAYER_ID_KEY = 'gp_playerId';
+const TOKEN_KEY = 'gp_token'; // secret proof of seat ownership, from the server
 const ROOM_CODE_KEY = 'gp_roomCode';
+const NAME_KEY = 'gp_name';
+// Seats outlive the tab: { [roomCode]: { playerId, token, savedAt } } in
+// localStorage, so closing the tab (or the phone killing it) doesn't lose
+// your place. sessionStorage still says which seat *this* tab holds.
+const SEATS_KEY = 'gp_seats';
+const SEAT_TTL_MS = 24 * 60 * 60 * 1000;
 
-export function getOrCreatePlayerId() {
-  let id = sessionStorage.getItem(PLAYER_ID_KEY);
-  if (!id) {
-    id = crypto.randomUUID();
-    sessionStorage.setItem(PLAYER_ID_KEY, id);
+function readSeats() {
+  try {
+    const all = JSON.parse(localStorage.getItem(SEATS_KEY) || '{}');
+    const now = Date.now();
+    for (const [code, seat] of Object.entries(all)) {
+      if (!seat?.token || now - (seat.savedAt ?? 0) > SEAT_TTL_MS) delete all[code];
+    }
+    return all;
+  } catch {
+    return {};
   }
-  return id;
+}
+
+function writeSeats(all) {
+  try {
+    localStorage.setItem(SEATS_KEY, JSON.stringify(all));
+  } catch {
+    // storage full or disabled: the tab-only seat still works
+  }
+}
+
+/** A seat in `roomCode` remembered from an earlier (possibly closed) tab. */
+function getSavedSeat(roomCode) {
+  return readSeats()[roomCode] ?? null;
 }
 
 export function getStoredPlayerId() {
   return sessionStorage.getItem(PLAYER_ID_KEY);
+}
+
+/** The room this tab holds a seat in (with a token to reclaim it), or null. */
+export function getStoredRoomCode() {
+  return sessionStorage.getItem(TOKEN_KEY) ? sessionStorage.getItem(ROOM_CODE_KEY) : null;
+}
+
+/** Last name used, so players don't retype it for every table. */
+export function getRememberedName() {
+  try {
+    return localStorage.getItem(NAME_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function claimSeatInTab({ playerId, token, roomCode }) {
+  sessionStorage.setItem(PLAYER_ID_KEY, playerId);
+  sessionStorage.setItem(TOKEN_KEY, token);
+  sessionStorage.setItem(ROOM_CODE_KEY, roomCode);
+  writeSeats({ ...readSeats(), [roomCode]: { playerId, token, savedAt: Date.now() } });
+}
+
+const RECENT_KEY = 'gp_recent';
+
+/** Game ids played most recently first (max 3), for the hub's "Jump back in". */
+export function getRecentGames() {
+  try {
+    const ids = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+    return Array.isArray(ids) ? ids.filter((id) => typeof id === 'string').slice(0, 3) : [];
+  } catch {
+    return [];
+  }
+}
+
+function rememberSeat(res, name) {
+  claimSeatInTab(res);
+  try {
+    localStorage.setItem(NAME_KEY, name);
+    if (res.gameId) {
+      const recent = [res.gameId, ...getRecentGames().filter((id) => id !== res.gameId)].slice(0, 3);
+      localStorage.setItem(RECENT_KEY, JSON.stringify(recent));
+    }
+  } catch {
+    // storage disabled: nothing to remember
+  }
+}
+
+function forgetSeat(roomCode = sessionStorage.getItem(ROOM_CODE_KEY)) {
+  sessionStorage.removeItem(TOKEN_KEY);
+  sessionStorage.removeItem(ROOM_CODE_KEY);
+  if (roomCode) {
+    const all = readSeats();
+    delete all[roomCode];
+    writeSeats(all);
+  }
 }
 
 const initialState = {
@@ -36,7 +117,15 @@ function reducer(state, action) {
     case 'ROOM_STATE':
       return {
         ...state,
-        room: action.payload,
+        // receivedAt lets the UI keep counting `waitingMs` between updates.
+        // gameMeta only arrives on join/rejoin; per-move updates are lean.
+        room: action.payload && {
+          ...action.payload,
+          gameMeta:
+            action.payload.gameMeta ??
+            (state.room?.gameId === action.payload.gameId ? state.room.gameMeta : null),
+          receivedAt: Date.now(),
+        },
         gameView: action.payload?.phase === 'LOBBY' ? null : state.gameView,
       };
 
@@ -96,6 +185,9 @@ const GameContext = createContext(null);
 
 export function GameProvider({ children }) {
   const { emit, on, connected } = useSocket();
+  const navigate = useNavigate();
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
   const [state, dispatch] = useReducer(reducer, initialState);
 
   const addToast = useCallback((message, toastType = 'info') => {
@@ -133,6 +225,18 @@ export function GameProvider({ children }) {
           addToastRef.current(payload.message, 'error');
         }
       }),
+      // Room events that aren't errors (someone left, a round was cancelled…).
+      on('notice', (payload) => {
+        if (!payload?.message) return;
+        const level = ['info', 'success', 'warning'].includes(payload.level) ? payload.level : 'info';
+        addToastRef.current(payload.message, level);
+      }),
+      on('room:kicked', (payload) => {
+        forgetSeat(payload?.roomCode);
+        dispatch({ type: 'LEAVE_ROOM' });
+        addToastRef.current('The host removed you from the room.', 'warning');
+        navigateRef.current('/', { replace: true });
+      }),
     ];
     return () => unsubs.forEach((u) => u && u());
   }, [on]);
@@ -146,8 +250,9 @@ export function GameProvider({ children }) {
     return on('connect', async () => {
       const code = roomCodeRef.current;
       const playerId = getStoredPlayerId();
-      if (!code || !playerId) return;
-      const res = await emit('room:rejoin', { roomCode: code, playerId });
+      const token = sessionStorage.getItem(TOKEN_KEY);
+      if (!code || !playerId || !token) return;
+      const res = await emit('room:rejoin', { roomCode: code, playerId, token });
       if (!res?.ok) {
         // RoomPage will retry once, then toast and send the user home.
         dispatch({ type: 'LEAVE_ROOM' });
@@ -157,11 +262,9 @@ export function GameProvider({ children }) {
 
   const createRoom = useCallback(
     async ({ name, gameId }) => {
-      const playerId = getOrCreatePlayerId();
-      const res = await emit('room:create', { name, gameId, playerId });
+      const res = await emit('room:create', { name, gameId });
       if (res?.ok) {
-        sessionStorage.setItem(PLAYER_ID_KEY, res.playerId);
-        sessionStorage.setItem(ROOM_CODE_KEY, res.roomCode);
+        rememberSeat(res, name);
         dispatch({ type: 'SET_PLAYER_ID', playerId: res.playerId });
       }
       return res;
@@ -171,11 +274,9 @@ export function GameProvider({ children }) {
 
   const joinRoom = useCallback(
     async ({ name, roomCode }) => {
-      const playerId = getOrCreatePlayerId();
-      const res = await emit('room:join', { name, roomCode, playerId });
+      const res = await emit('room:join', { name, roomCode });
       if (res?.ok) {
-        sessionStorage.setItem(PLAYER_ID_KEY, res.playerId);
-        sessionStorage.setItem(ROOM_CODE_KEY, res.roomCode);
+        rememberSeat(res, name);
         dispatch({ type: 'SET_PLAYER_ID', playerId: res.playerId });
       }
       return res;
@@ -185,14 +286,23 @@ export function GameProvider({ children }) {
 
   const rejoinRoom = useCallback(
     async (roomCode) => {
-      const playerId = getStoredPlayerId();
-      if (!playerId) return { ok: false, error: 'No stored player session.' };
-      const res = await emit('room:rejoin', { roomCode, playerId });
+      // This tab's own seat first; otherwise one remembered from a closed tab,
+      // which the server only hands back if no other tab is using it.
+      const ownSeat = getStoredRoomCode() === roomCode;
+      const saved = ownSeat ? null : getSavedSeat(roomCode);
+      const playerId = ownSeat ? getStoredPlayerId() : saved?.playerId;
+      const token = ownSeat ? sessionStorage.getItem(TOKEN_KEY) : saved?.token;
+      if (!playerId || !token) {
+        return { ok: false, noSeat: true, error: 'No seat in this room yet.' };
+      }
+      const res = await emit('room:rejoin', { roomCode, playerId, token, onlyIfAway: !ownSeat });
       if (res?.ok) {
-        sessionStorage.setItem(ROOM_CODE_KEY, res.roomCode);
+        claimSeatInTab({ playerId, token, roomCode });
         dispatch({ type: 'SET_PLAYER_ID', playerId });
-      } else {
-        sessionStorage.removeItem(ROOM_CODE_KEY);
+      } else if (res?.inUse) {
+        // Seat is live in another tab: leave it alone, this tab can join fresh.
+      } else if (res?.error !== 'Not connected to server — reconnecting…') {
+        forgetSeat(roomCode);
       }
       return res;
     },
@@ -247,9 +357,18 @@ export function GameProvider({ children }) {
     [emit, addToast]
   );
 
+  const kickPlayer = useCallback(
+    async (playerId) => {
+      const res = await emit('room:kick', { playerId });
+      if (!res?.ok) addToast(res?.error || 'Could not remove that player.', 'error');
+      return res;
+    },
+    [emit, addToast]
+  );
+
   const leaveRoom = useCallback(async () => {
     await emit('room:leave', null);
-    sessionStorage.removeItem(ROOM_CODE_KEY);
+    forgetSeat();
     dispatch({ type: 'LEAVE_ROOM' });
   }, [emit]);
 
@@ -257,27 +376,14 @@ export function GameProvider({ children }) {
   const dismissDisconnect = useCallback(() => dispatch({ type: 'DISMISS_DISCONNECT' }), []);
   const dismissHostChanged = useCallback(() => dispatch({ type: 'DISMISS_HOST_CHANGED' }), []);
 
+  // Memoised so consumers only re-render when something they use changes.
+  const value = useMemo(
+    () => ({ state, connected, createRoom, joinRoom, rejoinRoom, startGame, sendAction, nextRound, updateRoomOptions, addBot, removeBot, kickPlayer, leaveRoom, addToast, removeToast, dismissDisconnect, dismissHostChanged }),
+    [state, connected, createRoom, joinRoom, rejoinRoom, startGame, sendAction, nextRound, updateRoomOptions, addBot, removeBot, kickPlayer, leaveRoom, addToast, removeToast, dismissDisconnect, dismissHostChanged]
+  );
+
   return (
-    <GameContext.Provider
-      value={{
-        state,
-        connected,
-        createRoom,
-        joinRoom,
-        rejoinRoom,
-        startGame,
-        sendAction,
-        nextRound,
-        updateRoomOptions,
-        addBot,
-        removeBot,
-        leaveRoom,
-        addToast,
-        removeToast,
-        dismissDisconnect,
-        dismissHostChanged,
-      }}
-    >
+    <GameContext.Provider value={value}>
       {children}
     </GameContext.Provider>
   );

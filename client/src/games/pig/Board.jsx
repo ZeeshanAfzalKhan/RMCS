@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React from 'react';
 import GameFrame from '../../components/GameFrame.jsx';
 import PlayerChip from '../../components/PlayerChip.jsx';
 import Scoreboard from '../../components/Scoreboard.jsx';
 import ResultModal, { ResultHeadline } from '../../components/ResultModal.jsx';
 import { BotThinking } from '../../components/BotBadge.jsx';
 import Die from '../../components/Die.jsx';
+import useGameAction from '../shared/useGameAction.js';
 
 const SEAT_BG = ['bg-p1', 'bg-p2', 'bg-p3', 'bg-p4', 'bg-lacquer', 'bg-peacock'];
 const SEAT_FAINT = ['bg-p1/35', 'bg-p2/35', 'bg-p3/35', 'bg-p4/35', 'bg-lacquer/35', 'bg-peacock/35'];
@@ -49,7 +50,7 @@ function ProgressBar({ seat, banked, atStake, target, name }) {
 }
 
 export default function PigBoard({ view, me, send, room }) {
-  const [submitting, setSubmitting] = useState(false);
+  const { submitting, act: sendAction } = useGameAction(send);
 
   if (!view || !room) return null;
 
@@ -117,9 +118,7 @@ export default function PigBoard({ view, me, send, room }) {
   async function act(type) {
     if (!isMyTurn || submitting) return;
     if (type === 'hold' && turnTotal <= 0) return;
-    setSubmitting(true);
-    await send(type);
-    setSubmitting(false);
+    await sendAction(type);
   }
 
   const canAct = isMyTurn && !submitting;
@@ -176,7 +175,7 @@ export default function PigBoard({ view, me, send, room }) {
       rail={rail}
       fill
       overlay={
-        <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} rematchLabel="Next Round">
+        <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} revealDelayMs={view.abortedReason ? 0 : undefined} rematchLabel="Next Round">
           <ResultHeadline
             tone={view.abortedReason ? 'warn' : isWin ? 'win' : isLoss ? 'loss' : 'neutral'}
             icon={view.abortedReason ? '⚠️' : isWin ? '🏆' : isLoss ? '🐷' : '🎲'}

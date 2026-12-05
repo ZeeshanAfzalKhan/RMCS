@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import useGameAction from '../shared/useGameAction.js';
 import GameFrame from '../../components/GameFrame.jsx';
 import PlayerChip from '../../components/PlayerChip.jsx';
 import Scoreboard from '../../components/Scoreboard.jsx';
@@ -58,7 +59,7 @@ function StoneToken({ stone }) {
 }
 
 export default function GomokuBoard({ view, me, send, room }) {
-  const [submitting, setSubmitting] = useState(false);
+  const { submitting, act } = useGameAction(send);
   const [hover, setHover] = useState(null);
   const [pendingAt, setPendingAt] = useState(null); // touch: first tap previews, second places
   const [cursor, setCursor] = useState(null); // keyboard roving focus
@@ -74,7 +75,8 @@ export default function GomokuBoard({ view, me, send, room }) {
   const opponent = room.players.find((p) => p.id !== me?.id);
   const turnPlayer = room.players.find((p) => p.id === view.turnPlayerId);
   const myStone = STONE[view.myStone];
-  const winLine = view.winLine || [];
+  // Index order runs end to end along any line, so first/last are the tips.
+  const winLine = [...(view.winLine || [])].sort((a, b) => a - b);
   const winSet = new Set(winLine);
   const lastIndex = view.lastMove?.index ?? null;
   const center = Math.floor((size * size) / 2);
@@ -116,11 +118,9 @@ export default function GomokuBoard({ view, me, send, room }) {
 
   async function place(index) {
     if (!canAct || board[index] !== null) return;
-    setSubmitting(true);
     setPendingAt(null);
     setHover(null);
-    await send('place', { index });
-    setSubmitting(false);
+    await act('place', { index });
   }
 
   function handleClick(index) {
@@ -204,7 +204,7 @@ export default function GomokuBoard({ view, me, send, room }) {
       round={view.roundNumber}
       rail={rail}
       overlay={
-        <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} rematchLabel="Rematch">
+        <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} revealDelayMs={view.abortedReason ? 0 : undefined} rematchLabel="Rematch">
           <ResultHeadline
             tone={view.abortedReason ? 'warn' : isWin ? 'win' : isLoss ? 'loss' : 'neutral'}
             icon={view.abortedReason ? '⚠️' : isWin ? '🏆' : isLoss ? '🪶' : '🤝'}
@@ -253,7 +253,8 @@ export default function GomokuBoard({ view, me, send, room }) {
                 y1={px(Math.floor(winLine[0] / size))}
                 x2={px(winLine[winLine.length - 1] % size)}
                 y2={px(Math.floor(winLine[winLine.length - 1] / size))}
-                className="stroke-lacquer/85"
+                pathLength="100"
+                className="stroke-lacquer/85 win-strike"
                 strokeWidth="1.4"
                 strokeLinecap="round"
               />
@@ -271,6 +272,18 @@ export default function GomokuBoard({ view, me, send, room }) {
             ))}
             {lastIndex !== null && view.phase === 'PLAYING' && (
               <circle cx={px(lastIndex % size)} cy={px(Math.floor(lastIndex / size))} r="1.3" className="fill-lacquer" />
+            )}
+            {lastIndex !== null && view.phase === 'RESULT' && !view.abortedReason && (
+              <circle
+                cx={px(lastIndex % size)}
+                cy={px(Math.floor(lastIndex / size))}
+                r={STONE_R + 2}
+                fill="none"
+                className="stroke-brass last-move-pulse"
+                strokeWidth="0.7"
+                strokeDasharray="1.4 1"
+                pointerEvents="none"
+              />
             )}
 
             {/* Invisible hit targets, one per intersection, in rows for the grid role. */}

@@ -4,6 +4,7 @@ import PlayerChip from '../../components/PlayerChip.jsx';
 import Scoreboard from '../../components/Scoreboard.jsx';
 import ResultModal, { ResultHeadline } from '../../components/ResultModal.jsx';
 import { BotThinking } from '../../components/BotBadge.jsx';
+import useGameAction from '../shared/useGameAction.js';
 
 const SIZE = 8;
 const COLS = 'abcdefgh';
@@ -63,7 +64,7 @@ function squareName(idx) {
 }
 
 export default function CheckersBoard({ view, me, send, room }) {
-  const [submitting, setSubmitting] = useState(false);
+  const { submitting, act } = useGameAction(send);
   const [picked, setPicked] = useState(null);
 
   const turnKey = `${view?.turnPlayerId}-${view?.mustContinueFrom}-${view?.lastMove?.to}`;
@@ -124,10 +125,8 @@ export default function CheckersBoard({ view, me, send, room }) {
     if (!isMyTurn || submitting) return;
     const move = targets.get(idx);
     if (move) {
-      setSubmitting(true);
-      await send('move', { from: move.from, to: move.to });
+      await act('move', { from: move.from, to: move.to });
       setPicked(null);
-      setSubmitting(false);
       return;
     }
     if (movable.has(idx) && view.mustContinueFrom == null) {
@@ -175,7 +174,7 @@ export default function CheckersBoard({ view, me, send, room }) {
       round={view.roundNumber}
       rail={rail}
       overlay={
-        <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} rematchLabel="Rematch">
+        <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} revealDelayMs={view.abortedReason ? 0 : undefined} rematchLabel="Rematch">
           <ResultHeadline
             tone={view.abortedReason ? 'warn' : isWin ? 'win' : isLoss ? 'loss' : 'neutral'}
             icon={view.abortedReason ? '⚠️' : isWin ? '🏆' : isLoss ? '🪶' : '🤝'}
@@ -221,8 +220,9 @@ export default function CheckersBoard({ view, me, send, room }) {
                       key={idx}
                       type="button"
                       role="gridcell"
-                      disabled={!interactive || submitting}
-                      onClick={() => handleSquare(idx)}
+                      // aria-disabled keeps keyboard focus on the square after a move.
+                      aria-disabled={!interactive || submitting}
+                      onClick={() => interactive && !submitting && handleSquare(idx)}
                       aria-label={label}
                       aria-pressed={canPick ? isSelected : undefined}
                       className={`relative flex items-center justify-center select-none bg-surface ${

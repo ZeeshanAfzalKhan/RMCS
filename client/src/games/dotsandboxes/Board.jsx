@@ -4,6 +4,7 @@ import PlayerChip from '../../components/PlayerChip.jsx';
 import Scoreboard from '../../components/Scoreboard.jsx';
 import ResultModal, { ResultHeadline } from '../../components/ResultModal.jsx';
 import BotBadge, { BotThinking } from '../../components/BotBadge.jsx';
+import useGameAction from '../shared/useGameAction.js';
 
 // Player colours are theme tokens (--p1…--p4), so they adapt to evening mode.
 const PLAYER_PALETTE = [
@@ -33,10 +34,10 @@ function buildPlayerMap(players) {
 
 const PADDING = 26;
 const CELL = 56;
-const HIT_WIDTH = 40;
+const HIT_WIDTH = 48; // wide enough to tap on an 8×8 board on a phone
 
 export default function DotsAndBoxesBoard({ view, me, send, room }) {
-  const [submitting, setSubmitting] = useState(false);
+  const { submitting, act } = useGameAction(send);
   const [hoveredEdge, setHoveredEdge] = useState(null);
 
   const playerMap = useMemo(() => buildPlayerMap(room?.players ?? []), [room?.players]);
@@ -87,10 +88,8 @@ export default function DotsAndBoxesBoard({ view, me, send, room }) {
     const owner = orientation === 'h' ? view.horizontal[row][col] : view.vertical[row][col];
     if (owner !== null) return;
 
-    setSubmitting(true);
     setHoveredEdge(null);
-    await send('edge', { orientation, row, col });
-    setSubmitting(false);
+    await act('edge', { orientation, row, col });
   }
 
   function handleEdgeKeyDown(e, orientation, row, col) {
@@ -206,7 +205,7 @@ export default function DotsAndBoxesBoard({ view, me, send, room }) {
       round={view.roundNumber}
       rail={rail}
       overlay={
-        <ResultModal isOpen={view.status === 'RESULT' || view.phase === 'RESULT'} isHost={isHost} rematchLabel="Next Round">
+        <ResultModal isOpen={view.status === 'RESULT' || view.phase === 'RESULT'} isHost={isHost} revealDelayMs={view.abortedReason ? 0 : undefined} rematchLabel="Next Round">
           <ResultHeadline
             tone={view.abortedReason ? 'warn' : view.isTie ? 'neutral' : isWinner ? 'win' : 'loss'}
             icon={view.abortedReason ? '⚠️' : view.isTie ? '🤝' : isWinner ? '🏆' : '🪶'}
@@ -239,7 +238,7 @@ export default function DotsAndBoxesBoard({ view, me, send, room }) {
           <svg
             viewBox={`0 0 ${svgSize} ${svgSize}`}
             className="w-full h-full select-none touch-manipulation"
-            role="grid"
+            role="group"
             aria-label={`Dots and Boxes, ${n} by ${n} boxes`}
           >
             {view.boxes.map((rowArr, r) =>

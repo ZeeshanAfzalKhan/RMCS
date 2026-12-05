@@ -4,6 +4,7 @@ import PlayerChip from '../../components/PlayerChip.jsx';
 import Scoreboard from '../../components/Scoreboard.jsx';
 import ResultModal, { ResultHeadline } from '../../components/ResultModal.jsx';
 import { BotThinking } from '../../components/BotBadge.jsx';
+import useGameAction from '../shared/useGameAction.js';
 
 const SIZE = 10;
 const CELLS = SIZE * SIZE;
@@ -127,7 +128,7 @@ function SeaGrid({ label, ships = [], renderCell, onCell, canTap, cellLabel, onH
       {ships.map((s, k) => (
         <ShipShape key={k} cells={s.cells} className={s.className} />
       ))}
-      <div className="absolute inset-0 grid grid-cols-10 grid-rows-10" role={onCell ? 'grid' : 'img'} aria-label={label}>
+      <div className="absolute inset-0 grid grid-cols-10 grid-rows-10" role={onCell ? 'group' : 'img'} aria-label={label}>
         {Array.from({ length: CELLS }, (_, i) => {
           const edge = `${i % SIZE < SIZE - 1 ? 'border-r' : ''} ${i < CELLS - SIZE ? 'border-b' : ''}`;
           const inner = renderCell?.(i);
@@ -143,9 +144,9 @@ function SeaGrid({ label, ships = [], renderCell, onCell, canTap, cellLabel, onH
             <button
               key={i}
               type="button"
-              role="gridcell"
-              disabled={!enabled}
-              onClick={() => onCell(i)}
+              // aria-disabled keeps keyboard focus on the cell after a shot.
+              aria-disabled={!enabled}
+              onClick={() => enabled && onCell(i)}
               onMouseEnter={onHover ? () => onHover(i) : undefined}
               onFocus={onHover ? () => onHover(i) : undefined}
               aria-label={cellLabel(i)}
@@ -193,7 +194,7 @@ export default function SeaBattleBoard({ view, me, send, room }) {
   const [selected, setSelected] = useState(0);
   const [horizontal, setHorizontal] = useState(true);
   const [hover, setHover] = useState(null);
-  const [submitting, setSubmitting] = useState(false);
+  const { submitting, act } = useGameAction(send);
 
   // Fresh draft for each new round.
   useEffect(() => {
@@ -277,18 +278,14 @@ export default function SeaBattleBoard({ view, me, send, room }) {
 
   async function submitFleet() {
     if (placedCount < fleetSpec.length || submitting) return;
-    setSubmitting(true);
-    await send('place', {
+    await act('place', {
       ships: draft.map((d, k) => ({ row: d.row, col: d.col, length: fleetSpec[k].length, horizontal: d.horizontal })),
     });
-    setSubmitting(false);
   }
 
   async function fire(index) {
     if (!isMyTurn || submitting) return;
-    setSubmitting(true);
-    await send('fire', { index });
-    setSubmitting(false);
+    await act('fire', { index });
   }
 
   // ── Shot bookkeeping ──────────────────────────────────────────
@@ -379,7 +376,7 @@ export default function SeaBattleBoard({ view, me, send, room }) {
   const oppId = view.opponentId;
 
   const overlay = (
-    <ResultModal isOpen={phase === 'RESULT'} isHost={isHost} rematchLabel="Rematch">
+    <ResultModal isOpen={phase === 'RESULT'} isHost={isHost} revealDelayMs={view.abortedReason ? 0 : undefined} rematchLabel="Rematch">
       <ResultHeadline
         tone={view.abortedReason ? 'warn' : isWin ? 'win' : isLoss ? 'loss' : 'neutral'}
         icon={view.abortedReason ? '⚠️' : isWin ? '🏆' : '⚓'}
@@ -458,7 +455,7 @@ export default function SeaBattleBoard({ view, me, send, room }) {
                     onClick={() => selectShip(k)}
                     aria-pressed={selected === k}
                     aria-label={`${ship.name}, length ${ship.length}${draft[k] ? ', placed. Tap to pick it up' : ''}`}
-                    className={`flex items-center gap-1.5 rounded-tile border px-2 min-h-[36px] text-xs font-bold transition ${
+                    className={`flex items-center gap-1.5 rounded-tile border px-2.5 min-h-[44px] text-xs font-bold transition ${
                       selected === k
                         ? 'border-lacquer bg-lacquer/10 text-ink ring-2 ring-lacquer/30'
                         : draft[k]

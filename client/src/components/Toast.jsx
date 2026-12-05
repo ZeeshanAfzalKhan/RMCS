@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 
 const TONE = {
   info: 'border-peacock/50 text-ink',
@@ -13,17 +13,30 @@ const DOT = {
   error: 'bg-danger',
 };
 
+// Errors stay long enough to read; hovering or focusing a toast holds it.
+const DURATION_MS = { error: 8000, warning: 6000, info: 4500, success: 4000 };
+
 function ToastItem({ toast, onRemove }) {
   const timer = useRef(null);
+  const type = TONE[toast.type] ? toast.type : 'info';
+
+  const start = useCallback(() => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => onRemove(toast.id), DURATION_MS[type]);
+  }, [toast.id, type, onRemove]);
+  const hold = () => clearTimeout(timer.current);
 
   useEffect(() => {
-    timer.current = setTimeout(() => onRemove(toast.id), 4000);
+    start();
     return () => clearTimeout(timer.current);
-  }, [toast.id, onRemove]);
+  }, [start]);
 
-  const type = TONE[toast.type] ? toast.type : 'info';
   return (
     <div
+      onMouseEnter={hold}
+      onMouseLeave={start}
+      onFocus={hold}
+      onBlur={start}
       className={`pointer-events-auto animate-pop-in flex items-center gap-3 w-full rounded-tile border-l-4 border glass-sheet shadow-lift pl-3 pr-1 py-1.5 ${TONE[type]}`}
       role={type === 'error' ? 'alert' : 'status'}
     >
@@ -31,7 +44,7 @@ function ToastItem({ toast, onRemove }) {
       <p className="text-sm flex-1 py-1">{toast.message}</p>
       <button
         onClick={() => onRemove(toast.id)}
-        className="flex-shrink-0 w-9 h-9 rounded-md text-muted hover:text-ink hover:bg-surface-2"
+        className="flex-shrink-0 w-10 h-10 rounded-md text-muted hover:text-ink hover:bg-surface-2"
         aria-label="Dismiss notification"
       >
         ✕

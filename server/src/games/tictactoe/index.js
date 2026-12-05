@@ -56,6 +56,7 @@ export function init(players, previousState = null, options = {}) {
     turnPlayerId: starterId,
     winnerId: null,
     winLine: null,
+    lastMove: null,
     isDraw: false,
     abortedReason: null,
     scores,
@@ -95,6 +96,7 @@ export function handleAction(state, playerId, action) {
   const symbol = state.symbols[playerId];
   const board = [...state.board];
   board[index] = symbol;
+  const lastMove = { index, playerId };
 
   const win = checkWinner(board);
   if (win) {
@@ -104,6 +106,7 @@ export function handleAction(state, playerId, action) {
       state: {
         ...state,
         board,
+        lastMove,
         phase: 'RESULT',
         turnPlayerId: null,
         winnerId: playerId,
@@ -119,6 +122,7 @@ export function handleAction(state, playerId, action) {
       state: {
         ...state,
         board,
+        lastMove,
         phase: 'RESULT',
         turnPlayerId: null,
         winnerId: null,
@@ -133,6 +137,7 @@ export function handleAction(state, playerId, action) {
     state: {
       ...state,
       board,
+      lastMove,
       turnPlayerId: nextTurn,
     },
   };
@@ -153,6 +158,7 @@ export function viewFor(state, playerId) {
     turnPlayerId: state.turnPlayerId,
     winnerId: state.winnerId,
     winLine: state.winLine,
+    lastMove: state.lastMove ?? null,
     isDraw: state.isDraw,
     abortedReason: state.abortedReason,
     scores: Object.fromEntries(state.scores),

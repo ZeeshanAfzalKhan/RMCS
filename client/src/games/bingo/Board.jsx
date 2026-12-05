@@ -4,6 +4,7 @@ import PlayerChip from '../../components/PlayerChip.jsx';
 import Scoreboard from '../../components/Scoreboard.jsx';
 import ResultModal, { ResultHeadline } from '../../components/ResultModal.jsx';
 import { BotThinking } from '../../components/BotBadge.jsx';
+import useGameAction from '../shared/useGameAction.js';
 
 const WORD = 'BINGO';
 const SIZE = 5;
@@ -77,7 +78,7 @@ function MiniGrid({ grid, lines, called }) {
 
 export default function BingoBoard({ view, me, send, room }) {
   const [draft, setDraft] = useState(emptyDraft);
-  const [submitting, setSubmitting] = useState(false);
+  const { submitting, act } = useGameAction(send);
 
   // Fresh, empty draft for each new round.
   useEffect(() => {
@@ -156,16 +157,12 @@ export default function BingoBoard({ view, me, send, room }) {
 
   async function lockIn() {
     if (placed < CELLS || submitting) return;
-    setSubmitting(true);
-    await send('arrange', { grid: draft });
-    setSubmitting(false);
+    await act('arrange', { grid: draft });
   }
 
   async function callNumber(n) {
     if (!isMyTurn || calledSet.has(n) || submitting) return;
-    setSubmitting(true);
-    await send('call', { number: n });
-    setSubmitting(false);
+    await act('call', { number: n });
   }
 
   // ── Player rail ────────────────────────────────────────────────
@@ -203,7 +200,7 @@ export default function BingoBoard({ view, me, send, room }) {
   const enrichedPlayers = room.players.map((p) => ({ ...p, score: view.scores?.[p.id] ?? p.score ?? 0 }));
 
   const overlay = (
-    <ResultModal isOpen={phase === 'RESULT'} isHost={isHost} rematchLabel="Next Round">
+    <ResultModal isOpen={phase === 'RESULT'} isHost={isHost} revealDelayMs={view.abortedReason ? 0 : undefined} rematchLabel="Next Round">
       <ResultHeadline
         tone={view.abortedReason ? 'warn' : view.isTie ? 'neutral' : isWinner ? 'win' : 'loss'}
         icon={view.abortedReason ? '⚠️' : view.isTie ? '🤝' : isWinner ? '🎉' : '🎱'}
@@ -256,7 +253,7 @@ export default function BingoBoard({ view, me, send, room }) {
           </div>
 
           {/* 5×5 grid */}
-          <div className="flex-1 min-h-0 grid grid-cols-5 grid-rows-5 gap-[1.5%]" role="grid" aria-label="Your Bingo grid">
+          <div className="flex-1 min-h-0 grid grid-cols-5 grid-rows-5 gap-[1.5%]" role="group" aria-label="Your Bingo grid">
             {grid.map((n, i) => {
               const isCalled = n !== null && calledSet.has(n);
               const onLine = myLineCells.has(i);
@@ -274,9 +271,14 @@ export default function BingoBoard({ view, me, send, room }) {
                 <button
                   key={i}
                   type="button"
-                  role="gridcell"
-                  disabled={!(canSetup || canCall)}
-                  onClick={() => (inSetup ? handleSetupTap(i) : callNumber(n))}
+                  // aria-disabled, not disabled: a disabled button drops keyboard
+                  // focus to <body> the moment it is pressed.
+                  aria-disabled={!(canSetup || canCall)}
+                  onClick={() => {
+                    if (!(canSetup || canCall)) return;
+                    if (inSetup) handleSetupTap(i);
+                    else callNumber(n);
+                  }}
                   aria-label={label}
                   className={`relative rounded-tile border flex items-center justify-center font-bold tabular-nums select-none transition text-[clamp(0.85rem,5.5cqmin,1.9rem)] ${
                     onLine

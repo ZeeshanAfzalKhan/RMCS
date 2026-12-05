@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React from 'react';
+import useGameAction from '../shared/useGameAction.js';
 import GameFrame from '../../components/GameFrame.jsx';
 import PlayerChip from '../../components/PlayerChip.jsx';
 import Scoreboard from '../../components/Scoreboard.jsx';
@@ -41,7 +42,7 @@ function SymbolToken({ symbol }) {
 }
 
 export default function TicTacToeBoard({ view, me, send, room }) {
-  const [submitting, setSubmitting] = useState(false);
+  const { submitting, act } = useGameAction(send);
 
   if (!view || !room) return null;
 
@@ -51,6 +52,31 @@ export default function TicTacToeBoard({ view, me, send, room }) {
   const turnPlayer = room.players.find((p) => p.id === view.turnPlayerId);
   const winSet = new Set(view.winLine || []);
   const size = view.size ?? Math.round(Math.sqrt(view.board.length));
+  const isOver = view.phase === 'RESULT';
+  const lastIndex = view.lastMove?.index ?? null;
+
+  // Strike-through across the winning line, in the board's 0–100 box. Cell
+  // centres follow the grid's padding and gap (both are % of the board).
+  let strike = null;
+  if (isOver && view.winLine?.length >= 2) {
+    const pad = size === 4 ? 3 : 4;
+    const content = 100 - 2 * pad;
+    const gap = (content * (size === 4 ? 2.25 : 3)) / 100;
+    const cell = (content - (size - 1) * gap) / size;
+    const centre = (k) => pad + k * (cell + gap) + cell / 2;
+    const line = [...view.winLine].sort((a, b) => a - b);
+    const [a, b] = [line[0], line[line.length - 1]];
+    const x1 = centre(a % size);
+    const y1 = centre(Math.floor(a / size));
+    const x2 = centre(b % size);
+    const y2 = centre(Math.floor(b / size));
+    // Run a little past the outer marks.
+    const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+    const ext = cell * 0.32;
+    const dx = ((x2 - x1) / len) * ext;
+    const dy = ((y2 - y1) / len) * ext;
+    strike = { x1: x1 - dx, y1: y1 - dy, x2: x2 + dx, y2: y2 + dy };
+  }
 
   let statusText = '';
   let tone = 'neutral';
@@ -79,9 +105,7 @@ export default function TicTacToeBoard({ view, me, send, room }) {
 
   async function handleCellClick(index) {
     if (!isMyTurn || view.board[index] !== null || submitting) return;
-    setSubmitting(true);
-    await send('move', { index });
-    setSubmitting(false);
+    await act('move', { index });
   }
 
   const enrichedPlayers = room.players.map((p) => ({
@@ -116,7 +140,7 @@ export default function TicTacToeBoard({ view, me, send, room }) {
       round={view.roundNumber}
       rail={rail}
       overlay={
-        <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} rematchLabel="Rematch">
+        <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} revealDelayMs={view.abortedReason ? 0 : undefined} rematchLabel="Rematch">
           <ResultHeadline
             tone={view.abortedReason ? 'warn' : isWin ? 'win' : isLoss ? 'loss' : 'neutral'}
             icon={view.abortedReason ? '⚠️' : isWin ? '🏆' : isLoss ? '🪶' : '🤝'}
@@ -129,28 +153,29 @@ export default function TicTacToeBoard({ view, me, send, room }) {
     >
       <div className="fit-square p-1">
         <div
-          className={`w-full h-full panel shadow-tray grid ${size === 4 ? 'p-[3%] gap-[2.25%]' : 'p-[4%] gap-[3%]'}`}
+          className={`relative w-full h-full panel shadow-tray grid ${size === 4 ? 'p-[3%] gap-[2.25%]' : 'p-[4%] gap-[3%]'}`}
           style={{
             gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))`,
             gridTemplateRows: `repeat(${size}, minmax(0, 1fr))`,
           }}
-          role="grid"
+          role="group"
           aria-label={`Tic-Tac-Toe board, ${size} by ${size}, ${size} in a row wins`}
         >
           {view.board.map((cell, idx) => {
             const row = Math.floor(idx / size) + 1;
             const col = (idx % size) + 1;
             const isWinningCell = winSet.has(idx);
+            const isLastMove = idx === lastIndex;
             const canPlay = isMyTurn && cell === null && !submitting;
 
             return (
               <button
                 key={idx}
                 type="button"
-                role="gridcell"
-                disabled={!canPlay}
-                onClick={() => handleCellClick(idx)}
-                aria-label={`Row ${row}, column ${col}: ${cell || 'empty'}`}
+                // aria-disabled keeps keyboard focus on the cell after a move.
+                aria-disabled={!canPlay}
+                onClick={() => canPlay && handleCellClick(idx)}
+                aria-label={`Row ${row}, column ${col}: ${cell || 'empty'}${isLastMove ? ', last move' : ''}${isWinningCell ? ', winning line' : ''}`}
                 className={`rounded-tile border flex items-center justify-center transition select-none ${
                   isWinningCell
                     ? 'bg-brass/20 border-brass'
@@ -159,12 +184,23 @@ export default function TicTacToeBoard({ view, me, send, room }) {
                     : canPlay
                     ? 'bg-surface-2/40 border-line hover:bg-surface-2 hover:border-brass cursor-pointer active:scale-[0.97]'
                     : 'bg-surface-2/30 border-line/60 cursor-default'
-                }`}
+                } ${
+                  isLastMove && isOver
+                    ? 'ring-[3px] ring-lacquer ring-offset-2 ring-offset-surface'
+                    : isLastMove
+                    ? 'ring-2 ring-lacquer/40'
+                    : ''
+                } ${isOver && cell !== null && winSet.size > 0 && !isWinningCell ? 'opacity-55' : ''}`}
               >
                 <InkMark symbol={cell} isWinning={isWinningCell} />
               </button>
             );
           })}
+          {strike && (
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true">
+              <line {...strike} pathLength="100" className="stroke-lacquer win-strike" strokeWidth={size === 4 ? 2.2 : 2.8} strokeLinecap="round" opacity="0.85" />
+            </svg>
+          )}
         </div>
       </div>
     </GameFrame>

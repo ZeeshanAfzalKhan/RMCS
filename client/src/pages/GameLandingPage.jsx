@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { getClientGame } from '../games/registry.js';
-import { useGame } from '../context/GameContext.jsx';
+import { useGame, getRememberedName } from '../context/GameContext.jsx';
 import GameArt from '../components/GameArt.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
 import RulesButton from '../components/RulesSheet.jsx';
@@ -15,7 +15,7 @@ export default function GameLandingPage() {
   const game = getClientGame(gameId);
 
   const [tab, setTab] = useState('create');
-  const [name, setName] = useState('');
+  const [name, setName] = useState(getRememberedName);
   const [roomCode, setRoomCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [localError, setLocalError] = useState('');

@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React from 'react';
 import GameFrame from '../../components/GameFrame.jsx';
 import PlayerChip from '../../components/PlayerChip.jsx';
 import Scoreboard from '../../components/Scoreboard.jsx';
 import ResultModal, { ResultHeadline } from '../../components/ResultModal.jsx';
 import { BotThinking } from '../../components/BotBadge.jsx';
+import useGameAction from '../shared/useGameAction.js';
 
 /*
  * Board layout. The carved board is a CSS grid that sits in its own size
@@ -42,6 +43,16 @@ const BOARD_CSS = `
 .mc-count { font-size: clamp(0.7rem, 3.4cqmin, 1.15rem); }
 .mc-store-count { font-size: clamp(1rem, 6cqmin, 2rem); }
 .mc-label { font-size: clamp(0.6rem, 2.4cqmin, 0.8rem); }
+/* "Your side" tag: sits on the board's rim beside your row (bottom edge when
+   wide, left edge when tall). Absolutely placed, so it never affects sizing;
+   hidden when the area is so long or so narrow that there is no slack around
+   the board for it to overhang into. */
+.mc-side { position: absolute; left: 50%; bottom: 0; transform: translate(-50%, 50%); white-space: nowrap; }
+@container mcarea (min-aspect-ratio: 3/1) { .mc-side { display: none; } }
+@container mcarea (max-aspect-ratio: 1/1) {
+  .mc-side { left: 0; top: 50%; bottom: auto; transform: translate(-50%, -50%) rotate(-90deg); }
+}
+@container mcarea (max-aspect-ratio: 2/5) { .mc-side { display: none; } }
 @keyframes mc-sow {
   0% { opacity: 0; transform: scale(0.9); }
   18% { opacity: 1; transform: scale(1); }
@@ -133,7 +144,7 @@ function StoreToken({ count, mine }) {
 }
 
 export default function MancalaBoard({ view, me, send, room }) {
-  const [submitting, setSubmitting] = useState(false);
+  const { submitting, act } = useGameAction(send);
 
   if (!view || !room) return null;
 
@@ -214,9 +225,7 @@ export default function MancalaBoard({ view, me, send, room }) {
 
   async function handleSow(rel) {
     if (!isMyTurn || submitting || pits[pitIdx(near, rel)] === 0) return;
-    setSubmitting(true);
-    await send('sow', { pit: rel });
-    setSubmitting(false);
+    await act('sow', { pit: rel });
   }
 
   // ── Board cells ───────────────────────────────────────────────
@@ -263,8 +272,9 @@ export default function MancalaBoard({ view, me, send, room }) {
         {mine && seated ? (
           <button
             type="button"
-            onClick={() => handleSow(rel)}
-            disabled={!canPlay}
+            // aria-disabled keeps keyboard focus on the pit after sowing.
+            onClick={() => canPlay && handleSow(rel)}
+            aria-disabled={!canPlay}
             aria-label={label}
             className={`${cupBase} ${ring} ${
               canPlay
@@ -344,7 +354,7 @@ export default function MancalaBoard({ view, me, send, room }) {
       rail={rail}
       fill
       overlay={
-        <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} rematchLabel="Rematch">
+        <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} revealDelayMs={view.abortedReason ? 0 : undefined} rematchLabel="Rematch">
           <ResultHeadline
             tone={view.abortedReason ? 'warn' : isWin ? 'win' : isLoss ? 'loss' : 'neutral'}
             icon={view.abortedReason ? '⚠️' : isWin ? '🏆' : isLoss ? '🪶' : '🤝'}
@@ -378,7 +388,7 @@ export default function MancalaBoard({ view, me, send, room }) {
         </p>
         <div className="mc-area flex-1 min-h-0 grid place-items-center">
           <div
-            className="mc-board rounded-[2.5rem] border-2 border-brass/60 bg-surface-2 shadow-tray bg-gradient-to-br from-brass/25 via-surface-2 to-brass/15"
+            className="mc-board relative rounded-[2.5rem] border-2 border-brass/60 bg-surface-2 shadow-tray bg-gradient-to-br from-brass/25 via-surface-2 to-brass/15"
             role="group"
             aria-label={`Mancala board. ${seated ? 'Your' : `${nearName}'s`} pits are along the near side, ${farName}'s along the far side.`}
           >
@@ -386,6 +396,14 @@ export default function MancalaBoard({ view, me, send, room }) {
             {Array.from({ length: 6 }, (_, r) => pitCell(far, r))}
             {Array.from({ length: 6 }, (_, r) => pitCell(near, r))}
             {storeCell(near)}
+            {seated && (
+              <span
+                className="mc-side pointer-events-none px-2 py-0.5 rounded-full bg-surface-2 border border-brass/60 text-xs leading-none font-bold uppercase tracking-wide text-muted"
+                aria-hidden="true"
+              >
+                Your side
+              </span>
+            )}
           </div>
         </div>
       </div>

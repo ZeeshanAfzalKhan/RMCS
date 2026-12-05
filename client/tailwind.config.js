@@ -28,6 +28,7 @@ export default {
         'lacquer-deep': v('lacquer-deep'),
         'on-lacquer': v('on-lacquer'),
         brass: v('brass'),
+        'brass-ink': v('brass-ink'),
         peacock: v('peacock'),
         success: v('success'),
         danger: v('danger'),

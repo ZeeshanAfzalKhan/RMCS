@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getClientGame } from '../games/registry.js';
+import useFocusTrap from './useFocusTrap.js';
 
 function BookIcon({ className = 'w-5 h-5' }) {
   return (
@@ -19,6 +20,8 @@ function BookIcon({ className = 'w-5 h-5' }) {
  */
 export function RulesSheet({ game, onClose }) {
   const closeRef = useRef(null);
+  const sheetRef = useRef(null);
+  useFocusTrap(sheetRef);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const titleId = useId();
@@ -48,6 +51,7 @@ export function RulesSheet({ game, onClose }) {
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
+        ref={sheetRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

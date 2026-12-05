@@ -5,6 +5,7 @@ import Scoreboard from '../../components/Scoreboard.jsx';
 import ResultModal, { ResultHeadline } from '../../components/ResultModal.jsx';
 import { BotThinking } from '../../components/BotBadge.jsx';
 import Die from '../../components/Die.jsx';
+import useGameAction from '../shared/useGameAction.js';
 
 const N = 10;
 const CELL = 100; // SVG user units per square
@@ -119,7 +120,7 @@ function Snake({ head, tail, tone }) {
 }
 
 export default function SnakesLaddersBoard({ view, me, send, room }) {
-  const [submitting, setSubmitting] = useState(false);
+  const { submitting, act } = useGameAction(send);
   const [override, setOverride] = useState(null); // { pid, pos } while a pawn pauses at a snake/ladder
   const [rolling, setRolling] = useState(false);
   const lastSeen = useRef(view?.rollCount ?? 0);
@@ -199,9 +200,7 @@ export default function SnakesLaddersBoard({ view, me, send, room }) {
 
   async function roll() {
     if (!isMyTurn || submitting) return;
-    setSubmitting(true);
-    await send('roll');
-    setSubmitting(false);
+    await act('roll');
   }
 
   // ── Pawns ──────────────────────────────────────────────────────
@@ -265,7 +264,7 @@ export default function SnakesLaddersBoard({ view, me, send, room }) {
   const enrichedPlayers = room.players.map((p) => ({ ...p, score: view.scores?.[p.id] ?? p.score ?? 0 }));
   const isWinner = view.winnerId === me?.id;
   const overlay = (
-    <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} rematchLabel="Next Round">
+    <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} revealDelayMs={view.abortedReason ? 0 : undefined} rematchLabel="Next Round">
       <ResultHeadline tone={view.abortedReason ? 'warn' : isWinner ? 'win' : 'loss'} icon={view.abortedReason ? '⚠️' : isWinner ? '🎉' : '🐍'}>
         {status}
       </ResultHeadline>

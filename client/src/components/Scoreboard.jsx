@@ -9,20 +9,21 @@ export default function Scoreboard({ players, deltas = null, badges = null, unit
     <section className="panel p-4" aria-label={title}>
       <h3 className="font-display font-bold text-base mb-2">{title}</h3>
       <ol className="divide-y divide-line/70">
-        {sorted.map((player, idx) => {
+        {sorted.map((player) => {
+          const score = player.score ?? 0;
+          // Competition ranking: equal scores share a rank (1, 1, 3).
+          const rank = 1 + sorted.filter((p) => (p.score ?? 0) > score).length;
           const delta = deltas ? deltas[player.id] : null;
           const badge = badges ? badges[player.id] : null;
-          const score = player.score ?? 0;
-
           return (
             <li key={player.id} className="flex items-center gap-3 py-2">
               <span
                 className={`w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0 ${
-                  idx === 0 && score > 0 ? 'bg-brass text-surface' : 'bg-surface-2 text-muted'
+                  rank === 1 && score > 0 ? 'bg-brass text-ink' : 'bg-surface-2 text-muted'
                 }`}
-                aria-label={`Rank ${idx + 1}`}
               >
-                {idx + 1}
+                <span className="sr-only">Rank </span>
+                {rank}
               </span>
               <div className="flex-1 min-w-0 flex items-center gap-1.5 flex-wrap">
                 <span className="font-bold truncate">{player.name}</span>

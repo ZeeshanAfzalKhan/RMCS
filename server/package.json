@@ -1,7 +1,7 @@
 {
-  "name": "rmcs-server",
+  "name": "game-parlour-server",
   "version": "1.0.0",
-  "description": "Raja-Mantri-Chor-Sipahi game server",
+  "description": "Game Parlour game server",
   "type": "module",
   "main": "src/index.js",
   "scripts": {

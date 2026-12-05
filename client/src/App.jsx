@@ -8,6 +8,7 @@ import RoomPage from './pages/RoomPage.jsx';
 import DisconnectBanner from './components/DisconnectBanner.jsx';
 import HostChangedBanner from './components/HostChangedBanner.jsx';
 import Toast from './components/Toast.jsx';
+import StallNotice from './components/StallNotice.jsx';
 
 function ParlourShell() {
   const { state, removeToast, dismissDisconnect, dismissHostChanged } = useGame();
@@ -25,6 +26,7 @@ function ParlourShell() {
           {state.hostChangedInfo && (
             <HostChangedBanner info={state.hostChangedInfo} onDismiss={dismissHostChanged} />
           )}
+          <StallNotice />
           <Toast toasts={state.toasts} onRemove={removeToast} />
         </div>
       </div>

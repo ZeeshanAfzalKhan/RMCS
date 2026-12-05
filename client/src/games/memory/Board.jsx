@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React from 'react';
 import GameFrame from '../../components/GameFrame.jsx';
 import PlayerChip from '../../components/PlayerChip.jsx';
 import Scoreboard from '../../components/Scoreboard.jsx';
 import ResultModal, { ResultHeadline } from '../../components/ResultModal.jsx';
 import { BotThinking } from '../../components/BotBadge.jsx';
+import useGameAction from '../shared/useGameAction.js';
 
 /** Parlour motifs; the server deals face ids 0–17 into this list. */
 const MOTIFS = [
@@ -95,7 +96,7 @@ const STYLES = `
 `;
 
 export default function MemoryBoard({ view, me, send, room }) {
-  const [submitting, setSubmitting] = useState(false);
+  const { submitting, act } = useGameAction(send);
 
   if (!view || !room) return null;
 
@@ -152,9 +153,7 @@ export default function MemoryBoard({ view, me, send, room }) {
 
   async function flip(index) {
     if (!isMyTurn || submitting) return;
-    setSubmitting(true);
-    await send('flip', { index });
-    setSubmitting(false);
+    await act('flip', { index });
   }
 
   // ── Player rail ────────────────────────────────────────────────
@@ -189,7 +188,7 @@ export default function MemoryBoard({ view, me, send, room }) {
   for (const p of room.players) pairBadges[p.id] = `${view.pairs?.[p.id] ?? 0} pairs`;
 
   const overlay = (
-    <ResultModal isOpen={phase === 'RESULT'} isHost={isHost} rematchLabel="Next Round">
+    <ResultModal isOpen={phase === 'RESULT'} isHost={isHost} revealDelayMs={view.abortedReason ? 0 : undefined} rematchLabel="Next Round">
       <ResultHeadline
         tone={view.abortedReason ? 'warn' : view.isTie ? 'neutral' : isWinner ? 'win' : 'loss'}
         icon={view.abortedReason ? '⚠️' : view.isTie ? '🤝' : isWinner ? '🎉' : '🃏'}
@@ -208,7 +207,7 @@ export default function MemoryBoard({ view, me, send, room }) {
         <div
           className="mm-board"
           style={{ '--mm-c': view.cols, '--mm-r': view.rows }}
-          role="grid"
+          role="group"
           aria-label={`Memory cards, ${matchedCount} of ${view.pairCount} pairs found`}
         >
           {view.faces.map((face, i) => {
@@ -230,11 +229,11 @@ export default function MemoryBoard({ view, me, send, room }) {
               <button
                 key={i}
                 type="button"
-                role="gridcell"
                 data-up={up}
                 data-miss={isMiss}
-                disabled={!canFlip}
-                onClick={() => flip(i)}
+                // aria-disabled keeps keyboard focus on the card after a flip.
+                aria-disabled={!canFlip}
+                onClick={() => canFlip && flip(i)}
                 aria-label={label}
                 className={`mm-card relative rounded-tile select-none ${
                   canFlip ? 'cursor-pointer hover:-translate-y-0.5 active:scale-[0.97] transition-transform' : 'cursor-default'

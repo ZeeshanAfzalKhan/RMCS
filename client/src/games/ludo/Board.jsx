@@ -1,10 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import GameFrame from '../../components/GameFrame.jsx';
 import PlayerChip from '../../components/PlayerChip.jsx';
 import Scoreboard from '../../components/Scoreboard.jsx';
 import ResultModal, { ResultHeadline } from '../../components/ResultModal.jsx';
 import { BotThinking } from '../../components/BotBadge.jsx';
 import Die from '../../components/Die.jsx';
+import useGameAction from '../shared/useGameAction.js';
+
+/** First letter of a player's name (without a bot's "Bot " prefix). */
+const initialOf = (name) => (name || '?').replace(/^Bot\s+/, '').trim().charAt(0).toUpperCase() || '?';
 
 /*
  * Board geometry on a 15×15 grid (column, row; row 0 at the top), matching
@@ -183,7 +187,7 @@ function BoardArt({ seatsInPlay }) {
 }
 
 export default function LudoBoard({ view, me, send, room }) {
-  const [submitting, setSubmitting] = useState(false);
+  const { submitting, act } = useGameAction(send);
 
   const playersById = useMemo(() => new Map((room?.players ?? []).map((p) => [p.id, p])), [room?.players]);
 
@@ -249,16 +253,12 @@ export default function LudoBoard({ view, me, send, room }) {
   // ── Actions ────────────────────────────────────────────────────
   async function roll() {
     if (!canRoll) return;
-    setSubmitting(true);
-    await send('roll');
-    setSubmitting(false);
+    await act('roll');
   }
 
   async function move(token) {
     if (!canMove || !movable.has(token)) return;
-    setSubmitting(true);
-    await send('move', { token });
-    setSubmitting(false);
+    await act('move', { token });
   }
 
   // ── Tokens, grouped by the square they share ───────────────────
@@ -316,7 +316,7 @@ export default function LudoBoard({ view, me, send, room }) {
   const isWinner = winnerId === me?.id;
   const enrichedPlayers = room.players.map((p) => ({ ...p, score: view.scores?.[p.id] ?? p.score ?? 0 }));
   const overlay = (
-    <ResultModal isOpen={phase === 'RESULT'} isHost={isHost} rematchLabel="Next Round">
+    <ResultModal isOpen={phase === 'RESULT'} isHost={isHost} revealDelayMs={view.abortedReason ? 0 : undefined} rematchLabel="Next Round">
       <ResultHeadline tone={view.abortedReason ? 'warn' : isWinner ? 'win' : 'loss'} icon={view.abortedReason ? '⚠️' : isWinner ? '🎉' : '🏁'}>
         {view.abortedReason ? `${nameOf(winnerId)} won: ${view.abortedReason}` : status}
       </ResultHeadline>
@@ -369,14 +369,24 @@ export default function LudoBoard({ view, me, send, room }) {
                         : undefined
                     }
                   >
-                    {canTap && <circle r="0.75" fill="transparent" />}
+                    {/* Hit area: ~43px across on a 360px phone. */}
+                    {canTap && <circle r="0.9" fill="transparent" />}
                     {canTap && <circle r={tokenRadius + 0.14} className="fill-brass ludo-glow" />}
                     {isLast && (
                       <circle r={tokenRadius + 0.13} className="fill-none stroke-brass" strokeWidth="0.08" strokeDasharray="0.16 0.1" />
                     )}
                     <circle cy="0.05" r={tokenRadius} className="fill-ink/25" />
                     <circle r={tokenRadius} className={`${st.fill} stroke-surface`} strokeWidth="0.09" />
-                    <circle r={tokenRadius * 0.42} className="fill-surface/45" />
+                    {/* Initial, so seats aren't told apart by colour alone (red/green). */}
+                    <text
+                      y={tokenRadius * 0.36}
+                      textAnchor="middle"
+                      fontSize={tokenRadius * 1.05}
+                      className="fill-surface font-bold"
+                      aria-hidden="true"
+                    >
+                      {initialOf(playersById.get(t.pid)?.name)}
+                    </text>
                     {t.stack > 1 && t.top && (
                       <g transform={`translate(${tokenRadius * 0.85} ${-tokenRadius * 0.85})`}>
                         <circle r="0.2" className="fill-ink stroke-surface" strokeWidth="0.04" />

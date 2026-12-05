@@ -5,10 +5,11 @@ import Scoreboard from '../../components/Scoreboard.jsx';
 import ResultModal, { ResultHeadline } from '../../components/ResultModal.jsx';
 import ChitCard, { ROLE_ICONS } from './ChitCard.jsx';
 import SipahiPicker from './SipahiPicker.jsx';
+import useGameAction from '../shared/useGameAction.js';
 
 export default function RMCSBoard({ view, me, send, room }) {
   const [chitFlipped, setChitFlipped] = useState(false);
-  const [guessing, setGuessing] = useState(false);
+  const { submitting: guessing, act } = useGameAction(send);
 
   // Fold the chit again when a new round starts.
   useEffect(() => {
@@ -33,9 +34,7 @@ export default function RMCSBoard({ view, me, send, room }) {
   }
 
   async function handleGuess(targetId) {
-    setGuessing(true);
-    await send('sipahi:guess', { targetId });
-    setGuessing(false);
+    await act('sipahi:guess', { targetId });
   }
 
   const hiddenPlayers =

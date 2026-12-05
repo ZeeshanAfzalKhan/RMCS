@@ -1,7 +1,7 @@
 {
-  "name": "raja-mantri-chor-sipahi",
+  "name": "game-parlour",
   "version": "1.0.0",
-  "description": "Monorepo root for Raja-Mantri-Chor-Sipahi multiplayer game",
+  "description": "Game Parlour: multiplayer classic games (monorepo root)",
   "private": true,
   "scripts": {
     "dev": "concurrently -n server,client -c magenta,cyan \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
