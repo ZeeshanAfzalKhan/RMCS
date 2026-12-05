@@ -7,8 +7,11 @@
  *   sfx bus  ──┘
  *
  * Browsers only allow audio after a user gesture, so the context is created
- * (or resumed) on the first pointer/key press. Nothing plays before that, so
- * music never autoplays on page load.
+ * (or resumed) on the first tap, click or key press. Nothing plays before
+ * that, so music never autoplays on page load. iOS only unlocks audio inside
+ * touchend/click, and Android can need a second tap, so every gesture type is
+ * watched, and any later gesture resumes audio the browser has suspended
+ * (headphones unplugged, a phone call…).
  */
 
 const STORE_KEY = 'parlour.sound.v1';
@@ -64,7 +67,7 @@ const unlockListeners = new Set();
 const curve = (pct, max) => max * Math.pow(pct / 100, 1.6);
 
 function musicLevel() {
-  return settings.musicMuted || hidden ? 0 : curve(settings.music, 0.32);
+  return settings.musicMuted || hidden ? 0 : curve(settings.music, 0.45);
 }
 function sfxLevel() {
   return settings.sfxMuted ? 0 : curve(settings.sfx, 0.9);
@@ -80,7 +83,14 @@ function applyVolumes() {
 function createContext() {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return null;
+  // iOS 16.4+: play through the ring/silent switch, like a game or video would.
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+  } catch {
+    /* not supported */
+  }
   ctx = new AC();
+  ctx.onstatechange = onStateChange;
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -14;
   comp.knee.value = 12;
@@ -98,6 +108,12 @@ function createContext() {
   return ctx;
 }
 
+/** 'unsupported' (no Web Audio), 'locked' (waiting for a gesture) or 'running'. */
+export function getAudioState() {
+  if (typeof window === 'undefined' || !(window.AudioContext || window.webkitAudioContext)) return 'unsupported';
+  return ctx?.state === 'running' ? 'running' : 'locked';
+}
+
 /** The running context, or null before the first gesture / without Web Audio. */
 export function audio() {
   return ctx && ctx.state === 'running' ? ctx : null;
@@ -113,23 +129,43 @@ export function onUnlock(fn) {
   return () => unlockListeners.delete(fn);
 }
 
-function unlock() {
-  if (!ctx && !createContext()) return;
-  const done = () => {
-    if (ctx.state !== 'running') return;
-    window.removeEventListener('pointerdown', unlock, true);
-    window.removeEventListener('keydown', unlock, true);
+function onStateChange() {
+  if (ctx?.state === 'running') {
     const fns = [...unlockListeners];
     unlockListeners.clear();
     fns.forEach((fn) => fn());
-  };
-  if (ctx.state === 'running') done();
-  else ctx.resume().then(done, () => {});
+  }
+  listeners.forEach((fn) => fn(settings)); // the panel shows whether audio is on
 }
 
+/**
+ * Start (or resume) audio. Must run inside a user gesture; safe to call often.
+ * Exported so a "Turn on sound" button can call it from its click handler.
+ */
+export function enableAudio() {
+  if (!ctx && !createContext()) return;
+  if (ctx.state !== 'running') {
+    // A one-sample silent buffer started inside the gesture unlocks iOS Safari.
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch {
+      /* ignore */
+    }
+    ctx.resume().then(onStateChange, () => {});
+  }
+}
+
+function unlock() {
+  if (!ctx || ctx.state !== 'running') enableAudio();
+}
+
+const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
+
 if (typeof window !== 'undefined') {
-  window.addEventListener('pointerdown', unlock, true);
-  window.addEventListener('keydown', unlock, true);
+  GESTURES.forEach((type) => window.addEventListener(type, unlock, { capture: true, passive: true }));
   // Fade music out while the tab is in the background.
   document.addEventListener('visibilitychange', () => {
     hidden = document.visibilityState === 'hidden';

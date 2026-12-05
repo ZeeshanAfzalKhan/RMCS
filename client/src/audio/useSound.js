@@ -1,9 +1,9 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { getSettings, subscribe, updateSettings } from './engine.js';
+import { enableAudio, getAudioState, getSettings, subscribe, updateSettings } from './engine.js';
 import { setMusicMood } from './music.js';
 import { playSfx } from './sfx.js';
 
-export { playSfx, updateSettings };
+export { enableAudio, playSfx, updateSettings };
 
 /*
  * Per-game sound choices: the music mood and the sound for an ordinary move
@@ -36,6 +36,11 @@ setMusicMood('lobby');
 /** Saved sound settings; re-renders when they change. */
 export function useSoundSettings() {
   return useSyncExternalStore(subscribe, getSettings, getSettings);
+}
+
+/** 'running', 'locked' (browser waiting for a gesture) or 'unsupported'; re-renders on change. */
+export function useAudioState() {
+  return useSyncExternalStore(subscribe, getAudioState, getAudioState);
 }
 
 /** Play this mood while the calling screen is mounted; back to the lobby mood after. */

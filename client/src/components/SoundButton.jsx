@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { playSfx, updateSettings, useSoundSettings } from '../audio/useSound.js';
+import { enableAudio, playSfx, updateSettings, useAudioState, useSoundSettings } from '../audio/useSound.js';
 
 function SpeakerIcon({ off }) {
   return (
@@ -65,6 +65,7 @@ function VolumeRow({ label, value, muted, onChange, onMute, onRelease }) {
  */
 export default function SoundButton({ className = '' }) {
   const s = useSoundSettings();
+  const audioState = useAudioState();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
   const buttonRef = useRef(null);
@@ -145,7 +146,27 @@ export default function SoundButton({ className = '' }) {
             onMute={() => updateSettings({ sfxMuted: !s.sfxMuted })}
             onRelease={() => playSfx('place', { minGapMs: 150 })}
           />
-          <p className="text-xs text-muted leading-snug">Saved on this device. Music starts after your first tap or key press.</p>
+          {audioState === 'locked' && (
+            <div className="rounded-tile border border-warn/50 bg-warn/10 p-2.5 flex flex-col gap-2" role="status">
+              <p className="text-xs text-ink leading-snug">Your browser is holding sound back until you allow it.</p>
+              <button
+                type="button"
+                className="btn-primary min-h-[36px] text-sm"
+                onClick={() => {
+                  enableAudio();
+                  setTimeout(() => playSfx('turn'), 120);
+                }}
+              >
+                Turn on sound
+              </button>
+            </div>
+          )}
+          {audioState === 'unsupported' && (
+            <p className="text-xs text-warn leading-snug" role="status">This browser can't play the game's sound.</p>
+          )}
+          <p className="text-xs text-muted leading-snug">
+            Saved on this device. If you still hear nothing, check that this tab and your device aren't muted.
+          </p>
         </div>
       )}
     </div>
