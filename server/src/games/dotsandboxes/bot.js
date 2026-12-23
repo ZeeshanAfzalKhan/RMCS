@@ -309,5 +309,7 @@ export function botAction(view, botId, difficulty = 'medium', rng = Math.random)
       // fall through to medium logic
     }
   }
-  return toAction(mediumMove(b, edges, rng, Date.now() + TIME_BUDGET_MS));
+  // Same deadline as the hard search, so a timed-out hard move still answers
+  // within one budget (a fresh budget here let a move take ~2× as long).
+  return toAction(mediumMove(b, edges, rng, deadline));
 }
