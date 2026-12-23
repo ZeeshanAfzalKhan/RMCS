@@ -8,6 +8,7 @@ import {
   appendLog,
 } from './engine.js';
 export { botAction } from './bot.js';
+import { DICE_ROLL_MS, READ_MS, withBotWait } from '../shared/animation.js';
 
 export const meta = {
   id: 'pig',
@@ -86,7 +87,15 @@ function passTurn(state, fromIndex = state.turnIndex) {
  * - { type: 'roll' }   roll the die: 2–6 adds to the turn total, 1 busts
  * - { type: 'hold' }   bank the turn total (not allowed with 0)
  */
+/** Apply an action, recording how long the client animates it (see shared/animation.js). */
 export function handleAction(state, playerId, action) {
+  const res = applyAction(state, playerId, action);
+  if (!res?.state) return res;
+  // A roll: let the die land before the next move.
+  return withBotWait(res, action.type === 'roll' ? DICE_ROLL_MS + READ_MS : 0);
+}
+
+function applyAction(state, playerId, action) {
   if (!state || !action || typeof action.type !== 'string') {
     return { error: 'Invalid action.' };
   }

@@ -167,6 +167,16 @@ export function scheduleBotTurn(room, game, applyAction, opts = {}) {
       return finish(null, err);
     }
     finish(action);
-  }, botDelay(rng));
+  }, Math.max(botDelay(rng), animationWait(room.gameState)));
   return true;
+}
+
+/**
+ * How long the client is still animating the last action (a die tumbling, a
+ * token walking), as recorded by the game in `state.botWaitMs`; see
+ * games/shared/animation.js. Capped so a bad value can't stall a bot.
+ */
+export function animationWait(state) {
+  const ms = Number(state?.botWaitMs);
+  return Number.isFinite(ms) && ms > 0 ? Math.min(ms, 4000) : 0;
 }

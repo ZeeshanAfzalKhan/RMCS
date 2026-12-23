@@ -9,6 +9,7 @@ import {
 } from './engine.js';
 import { newSeed, rollDice } from '../shared/random.js';
 export { botAction } from './bot.js';
+import { DICE_ROLL_MS, READ_MS, withBotWait } from '../shared/animation.js';
 
 export const meta = {
   id: 'liarsdice',
@@ -126,7 +127,15 @@ function resolveCall(state, callerId) {
  * - { type: 'bid', payload: { quantity, face } }  (your turn; must raise the current bid)
  * - { type: 'call' }                               (your turn; challenge the current bid)
  */
+/** Apply an action, recording how long the client animates it (see shared/animation.js). */
 export function handleAction(state, playerId, action) {
+  const res = applyAction(state, playerId, action);
+  if (!res?.state) return res;
+  // A call reveals the cups and deals a new hand: let the dice land.
+  return withBotWait(res, action.type === 'call' ? DICE_ROLL_MS + READ_MS : 0);
+}
+
+function applyAction(state, playerId, action) {
   if (!state || !action || typeof action.type !== 'string') {
     return { error: 'Invalid action.' };
   }

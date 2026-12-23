@@ -12,6 +12,7 @@ import {
 } from './engine.js';
 import { newSeed, rollDie } from '../shared/random.js';
 export { botAction } from './bot.js';
+import { DICE_ROLL_MS, READ_MS, withBotWait } from '../shared/animation.js';
 
 export const meta = {
   id: 'snakesladders',
@@ -73,7 +74,16 @@ export function init(players, previousState = null, options = {}) {
 const pushLog = (log, entry) => [...log, entry].slice(-LOG_LIMIT);
 
 /** - { type: 'roll' } (PLAYING; your turn) */
+/** Apply an action, recording how long the client animates it (see shared/animation.js). */
 export function handleAction(state, playerId, action) {
+  const res = applyAction(state, playerId, action);
+  if (!res?.state) return res;
+  // The die lands, the pawn moves (~0.5 s), then slides along any snake or ladder (~0.65 s).
+  const lr = res.state.lastRoll;
+  return withBotWait(res, DICE_ROLL_MS + 650 + (lr?.via ? 650 : 0));
+}
+
+function applyAction(state, playerId, action) {
   if (!state || !action || typeof action.type !== 'string') {
     return { error: 'Invalid action.' };
   }

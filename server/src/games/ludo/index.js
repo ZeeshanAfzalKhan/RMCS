@@ -14,6 +14,7 @@ import {
 } from './engine.js';
 import { newSeed, rollDie } from '../shared/random.js';
 export { botAction } from './bot.js';
+import { DICE_ROLL_MS, READ_MS, withBotWait } from '../shared/animation.js';
 
 export const meta = {
   id: 'ludo',
@@ -98,7 +99,19 @@ function passTurn(state) {
  * - { type: 'roll' }                     (ROLL; your turn)
  * - { type: 'move', payload: { token } } (MOVE; your turn; token in `movable`)
  */
+/** Apply an action, recording how long the client animates it (see shared/animation.js). */
 export function handleAction(state, playerId, action) {
+  const res = applyAction(state, playerId, action);
+  if (!res?.state) return res;
+  if (action.type === 'roll') return withBotWait(res, DICE_ROLL_MS + READ_MS);
+  // A move: the token walks 150 ms a square; a captured token then slides home.
+  const ev = res.state.lastEvent;
+  if (ev?.type !== 'move') return withBotWait(res, 0);
+  const steps = ev.from < 0 ? 1 : Math.max(1, ev.to - ev.from);
+  return withBotWait(res, steps * 150 + (ev.captured?.length ? 570 : 0) + 250);
+}
+
+function applyAction(state, playerId, action) {
   if (!state || !action || typeof action.type !== 'string') {
     return { error: 'Invalid action.' };
   }
