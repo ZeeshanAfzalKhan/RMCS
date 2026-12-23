@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useReducer, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSocket } from './SocketContext.jsx';
+import { clearTutorial, saveTutorial, tutorialDifficulty } from '../games/tutorials.js';
 
 const PLAYER_ID_KEY = 'gp_playerId';
 const TOKEN_KEY = 'gp_token'; // secret proof of seat ownership, from the server
@@ -77,8 +78,9 @@ export function getRecentGames() {
 
 function rememberSeat(res, name) {
   claimSeatInTab(res);
+  clearTutorial(); // a new seat is a normal game unless startTutorial says so
   try {
-    localStorage.setItem(NAME_KEY, name);
+    if (name) localStorage.setItem(NAME_KEY, name);
     if (res.gameId) {
       const recent = [res.gameId, ...getRecentGames().filter((id) => id !== res.gameId)].slice(0, 3);
       localStorage.setItem(RECENT_KEY, JSON.stringify(recent));
@@ -102,6 +104,7 @@ const initialState = {
   playerId: getStoredPlayerId(),
   room: null, // { code, gameId, gameMeta, phase, paused, players }
   gameView: null,
+  myMoves: 0, // accepted moves by this player; the tutorial Coach counts them
   disconnectInfo: null,
   hostChangedInfo: null,
   toasts: [],
@@ -131,6 +134,9 @@ function reducer(state, action) {
 
     case 'GAME_VIEW':
       return { ...state, gameView: action.payload };
+
+    case 'MOVED':
+      return { ...state, myMoves: state.myMoves + 1 };
 
     case 'PLAYER_DISCONNECTED':
       return { ...state, disconnectInfo: action.payload };
@@ -179,7 +185,8 @@ function reducer(state, action) {
   }
 }
 
-const GameContext = createContext(null);
+// Exported for the RMCS practice round, which provides a local stand-in.
+export const GameContext = createContext(null);
 
 export function GameProvider({ children }) {
   const { emit, on, connected } = useSocket();
@@ -316,7 +323,8 @@ export function GameProvider({ children }) {
   const sendAction = useCallback(
     async (type, payload) => {
       const res = await emit('game:action', { type, payload });
-      if (!res?.ok) addToast(res?.error || 'Action failed.', 'error');
+      if (res?.ok) dispatch({ type: 'MOVED' });
+      else addToast(res?.error || 'Action failed.', 'error');
       return res;
     },
     [emit, addToast]
@@ -370,14 +378,36 @@ export function GameProvider({ children }) {
     dispatch({ type: 'LEAVE_ROOM' });
   }, [emit]);
 
+  /**
+   * A guided first game: a new room with one easy computer player, started
+   * straight away, with the Coach's tips on. Resolves like createRoom.
+   */
+  const startTutorial = useCallback(
+    async ({ name, gameId }) => {
+      const res = await emit('room:create', { name: name || 'Player', gameId });
+      if (!res?.ok) return res;
+      rememberSeat(res, name);
+      dispatch({ type: 'SET_PLAYER_ID', playerId: res.playerId });
+      let started = await emit('room:addBot', { difficulty: tutorialDifficulty(gameId) });
+      if (started?.ok) started = await emit('game:start', null);
+      if (!started?.ok) {
+        await leaveRoom();
+        return started;
+      }
+      saveTutorial(res.roomCode);
+      return res;
+    },
+    [emit, leaveRoom]
+  );
+
   const removeToast = useCallback((id) => dispatch({ type: 'REMOVE_TOAST', id }), []);
   const dismissDisconnect = useCallback(() => dispatch({ type: 'DISMISS_DISCONNECT' }), []);
   const dismissHostChanged = useCallback(() => dispatch({ type: 'DISMISS_HOST_CHANGED' }), []);
 
   // Memoised so consumers only re-render when something they use changes.
   const value = useMemo(
-    () => ({ state, connected, createRoom, joinRoom, rejoinRoom, startGame, sendAction, nextRound, updateRoomOptions, addBot, removeBot, kickPlayer, leaveRoom, addToast, removeToast, dismissDisconnect, dismissHostChanged }),
-    [state, connected, createRoom, joinRoom, rejoinRoom, startGame, sendAction, nextRound, updateRoomOptions, addBot, removeBot, kickPlayer, leaveRoom, addToast, removeToast, dismissDisconnect, dismissHostChanged]
+    () => ({ state, connected, startTutorial, createRoom, joinRoom, rejoinRoom, startGame, sendAction, nextRound, updateRoomOptions, addBot, removeBot, kickPlayer, leaveRoom, addToast, removeToast, dismissDisconnect, dismissHostChanged }),
+    [state, connected, startTutorial, createRoom, joinRoom, rejoinRoom, startGame, sendAction, nextRound, updateRoomOptions, addBot, removeBot, kickPlayer, leaveRoom, addToast, removeToast, dismissDisconnect, dismissHostChanged]
   );
 
   return (

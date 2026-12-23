@@ -33,6 +33,7 @@ Adding a new game requires **only one server folder, one client folder, and one 
 1. Copy `client/src/games/_template/` to `client/src/games/<gameId>/`.
 2. Update `meta.js` with matching `id`, `name`, `tagline`, `icon`, `playerCountLabel`, `accentColor`, `rules`, and lazy-loaded `Board`.
    - Write the full rules in `rules.js` (`{ goal, sections: [{ title, points: [] }] }`). The **Rules** button in the landing page, lobby and in-game top bar shows them; include edge cases, what each table setting changes, and how the bots play.
+   - Add 3 to 6 short tips to `client/src/games/tutorials.js`. The **Learn to play** button on the landing page starts a game against an easy bot and shows them one at a time; `tutorials.test.js` fails if a game has none.
 3. Build your UI in `Board.jsx`. It receives only `{ view, me, send, room }`:
    - `view`: output of server `viewFor(state, playerId)`
    - `me`: current player `{ id, name, isHost, connected, isBot, difficulty, score }`

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { SocketProvider } from './context/SocketContext.jsx';
@@ -12,6 +12,8 @@ import Toast from './components/Toast.jsx';
 import StallNotice from './components/StallNotice.jsx';
 import RouteFocus from './components/RouteFocus.jsx';
 import { ToastAnnouncer } from './components/Toast.jsx';
+
+const PracticePage = lazy(() => import('./games/rmcs/PracticePage.jsx'));
 
 function ParlourShell() {
   const { state, removeToast, dismissDisconnect, dismissHostChanged } = useGame();
@@ -47,6 +49,14 @@ function ParlourShell() {
         <Route path="/" element={<HubPage />} />
         <Route path="/game/:gameId" element={<GameLandingPage />} />
         <Route path="/room/:code" element={<RoomPage />} />
+        <Route
+          path="/learn/rmcs"
+          element={
+            <Suspense fallback={null}>
+              <PracticePage />
+            </Suspense>
+          }
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </div>

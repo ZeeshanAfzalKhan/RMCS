@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { getClientGame } from '../games/registry.js';
+import { tutorialFor } from '../games/tutorials.js';
 import { useGame, getRememberedName } from '../context/GameContext.jsx';
 import GameArt from '../components/GameArt.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
@@ -12,7 +13,7 @@ import { ConnectionDot } from './HubPage.jsx';
 export default function GameLandingPage() {
   const { gameId } = useParams();
   const navigate = useNavigate();
-  const { connected, createRoom, joinRoom, addToast } = useGame();
+  const { connected, createRoom, joinRoom, startTutorial, addToast } = useGame();
 
   const game = getClientGame(gameId);
   usePageTitle(game ? `${game.name} — create or join a room` : null);
@@ -56,6 +57,21 @@ export default function GameLandingPage() {
     } else {
       fail(res?.error || 'Could not create the room. Try again.', /name/i.test(res?.error ?? '') ? 'name' : null);
     }
+  }
+
+  // Raja Mantri has no computer players, so its lesson is a practice round
+  // that runs in the browser; the rest are a real game against an easy bot.
+  const practicePath = game.id === 'rmcs' ? '/learn/rmcs' : null;
+
+  async function handleLearn() {
+    if (practicePath) return navigate(practicePath);
+    setLoading(true);
+    setLocalError('');
+    setErrorField(null);
+    const res = await startTutorial({ name: name.trim(), gameId: game.id });
+    setLoading(false);
+    if (res?.ok) navigate(`/room/${res.roomCode}`);
+    else fail(res?.error || 'Could not start the tutorial. Try again.', /name/i.test(res?.error ?? '') ? 'name' : null);
   }
 
   async function handleJoin(e) {
@@ -122,7 +138,19 @@ export default function GameLandingPage() {
                 <span className="chip bg-peacock/15 text-peacock border border-peacock/30">Play the computer</span>
               )}
             </div>
-            <RulesButton gameId={game.id} variant="full" className="mt-3 md:mt-5 short:mt-2 min-h-[40px] px-4" />
+            <div className="mt-3 md:mt-5 short:mt-2 flex flex-wrap gap-2">
+              {tutorialFor(game.id) && (
+                <button
+                  type="button"
+                  className="btn-secondary min-h-[40px] px-4"
+                  onClick={handleLearn}
+                  disabled={loading || (!practicePath && !connected)}
+                >
+                  Learn to play
+                </button>
+              )}
+              <RulesButton gameId={game.id} variant="full" className="min-h-[40px] px-4" />
+            </div>
           </div>
         </header>
 
