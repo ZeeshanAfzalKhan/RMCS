@@ -71,7 +71,7 @@ const STYLES = `
   .sb-side { flex-direction: column; width: min(36cqw, calc(62cqh - 1.75rem)); }
   .sb-mini { width: 100%; }
   .sb-setup-grid { width: min(62cqw, calc(100cqh - 1rem)); }
-  .sb-setup-controls { width: min(34cqw, 20rem); min-width: 0; }
+  .sb-setup-controls { width: min(34cqw, 20rem); min-width: 0; max-height: 100%; overflow-y: auto; }
 }
 @keyframes sb-pop { 0% { transform: scale(0.2); opacity: 0; } 70% { transform: scale(1.18); opacity: 1; } 100% { transform: scale(1); } }
 .sb-pop { animation: sb-pop 0.36s cubic-bezier(0.22, 1, 0.36, 1) both; }
@@ -511,7 +511,7 @@ export default function SeaBattleBoard({ view, me, send, room }) {
                   </button>
                 ))}
               </div>
-              <div className="grid grid-cols-4 gap-1.5">
+              <div className="grid grid-cols-4 short:grid-cols-2 gap-1.5">
                 <button
                   type="button"
                   className="btn-secondary min-h-[40px] px-2 text-sm"

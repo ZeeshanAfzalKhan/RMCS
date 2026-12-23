@@ -475,7 +475,7 @@
     order: 2;
     grid-template-columns: 1fr;
     overflow-y: auto;
-    align-content: center;
+    align-content: safe center; /* never push the top out of reach */
   }
 }
 

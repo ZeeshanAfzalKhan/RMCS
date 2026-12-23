@@ -214,7 +214,7 @@ export default function LiarsDiceBoard({ view, me, send, room }) {
       announceKey={announceKey}
       sound={announceKey?.startsWith('bid') ? 'bid' : announceKey ? 'challenge' : null}
     >
-      <div className="w-full h-full max-w-2xl mx-auto flex flex-col gap-2 min-h-0">
+      <div className="w-full h-full max-w-2xl mx-auto flex flex-col gap-2 min-h-0 short:overflow-y-auto short:[&>*]:shrink-0">
         {/* Current bid */}
         <div className="flex items-center justify-between gap-3 panel px-3 py-2">
           <div className="min-w-0">
