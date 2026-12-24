@@ -19,7 +19,6 @@ export default function RoomPage() {
   const { code } = useParams();
   const navigate = useNavigate();
   const { state, connected, rejoinRoom, leaveRoom, sendAction } = useGame();
-  const [rejoining, setRejoining] = useState(false);
   // No seat here (e.g. opened from an invite link): ask for a name instead.
   const [needsJoin, setNeedsJoin] = useState(false);
 
@@ -30,20 +29,17 @@ export default function RoomPage() {
   useEffect(() => setNeedsJoin(false), [normalizedCode]);
 
   useEffect(() => {
-    if (!connected || inThisRoom || rejoining || needsJoin) return;
+    if (!connected || inThisRoom || needsJoin) return undefined;
 
     let cancelled = false;
-    setRejoining(true);
     rejoinRoom(normalizedCode).then((res) => {
-      if (cancelled) return;
-      setRejoining(false);
-      if (!res?.ok) setNeedsJoin(true);
+      if (!cancelled && !res?.ok) setNeedsJoin(true);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [connected, inThisRoom, normalizedCode, rejoinRoom, rejoining, needsJoin]);
+  }, [connected, inThisRoom, normalizedCode, rejoinRoom, needsJoin]);
 
   async function handleLeave() {
     await leaveRoom();
