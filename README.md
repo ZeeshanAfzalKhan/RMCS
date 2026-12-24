@@ -22,6 +22,7 @@ A real-time multiplayer tabletop game platform built with **React 18 + Vite + Ta
 | **Memory Match** | `memory` | 2–6 | Pairs: 8 / 12 / 18 | yes |
 
 - **Rules in the app.** Every game has a **Rules** button (landing page, lobby and the in-game top bar) that opens the full rules: goal, how a turn works, edge cases, what each table setting changes and how the bots play. The text lives in `client/src/games/<id>/rules.js`.
+- **Room chat.** Players in a room can message each other: a panel in the lobby, and a **Chat** button with an unread count during a game with other people. A room keeps its last 50 messages until it closes. Messages are plain text, up to 200 characters, and rate-limited per player.
 - **Look.** A liquid-glass take on the parlour palette: frosted, blurred panels with rim highlights over drifting lacquer, brass and peacock light, glossy pill buttons, and a day (dawn) and evening theme.
 - The plan behind the ten newer games (plus Ludo) is in [docs/NEW_GAMES_PLAN.md](docs/NEW_GAMES_PLAN.md).
 

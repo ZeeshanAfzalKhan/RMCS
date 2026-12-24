@@ -24,14 +24,16 @@ import {
   noteTurn,
   forgetSocket,
   roomCount,
+  addChatMessage,
 } from './roomManager.js';
 import { scheduleBotTurn } from './botRunner.js';
 import { botPoolEnabled, computeBotAction } from './botPool.js';
-import { validateName, validateRoomCode } from './utils.js';
+import { validateChatText, validateName, validateRoomCode } from './utils.js';
 import {
   eventLimiter,
   createRoomLimiter,
   failedJoinLimiter,
+  chatLimiter,
   clientIp,
   MAX_ROOMS,
 } from './rateLimit.js';
@@ -46,6 +48,11 @@ function leaveOtherRooms(io, socket, keepRoom) {
   for (const other of getRoomsBySocketId(socket.id)) {
     if (other !== keepRoom) leaveRoom(io, socket, other, true);
   }
+}
+
+/** Recent chat, for someone who just entered the room. */
+function sendChatHistory(io, socket, room) {
+  io.to(socket.id).emit('chat:history', { roomCode: room.code, messages: room.chat });
 }
 
 function startDisconnectTimer(io, room, player) {
@@ -202,6 +209,7 @@ export function registerHandlers(io, socket) {
     leaveOtherRooms(io, socket, room);
     socket.join(room.code);
     io.to(room.code).emit('room:state', publicState(room, { full: true }));
+    sendChatHistory(io, socket, room);
     ack({ ok: true, roomCode: room.code, gameId: room.gameId, playerId, token: result.token });
   });
 
@@ -230,6 +238,7 @@ export function registerHandlers(io, socket) {
     leaveOtherRooms(io, socket, room);
     socket.join(code);
     io.to(code).emit('room:state', publicState(room, { full: true }));
+    sendChatHistory(io, socket, room);
     ack({ ok: true, roomCode: code, gameId: room.gameId, playerId, token: result.token });
   });
 
@@ -258,6 +267,7 @@ export function registerHandlers(io, socket) {
     io.to(code).emit('player:reconnected', { playerId, name: player.name });
     io.to(socket.id).emit('room:state', publicState(room, { full: true }));
     socket.to(code).emit('room:state', publicState(room));
+    sendChatHistory(io, socket, room);
 
     if (room.gameState && game) {
       io.to(socket.id).emit('game:view', game.viewFor(room.gameState, playerId));
@@ -386,6 +396,26 @@ export function registerHandlers(io, socket) {
 
     io.to(room.code).emit('room:state', publicState(room));
     emitGameViews(io, room, game);
+    ack({ ok: true });
+  });
+
+  // ─── chat:send ─────────────────────────────────────────────────
+  // A message to everyone in the room. The sender comes from the seat, never
+  // from the payload, so nobody can write in someone else's name.
+  handle('chat:send', ({ text } = {}, ack) => {
+    if (typeof ack !== 'function') return;
+    const room = getRoomBySocketId(socket.id);
+    if (!room) return ack({ ok: false, error: 'Not in a room.' });
+    const player = getPlayerBySocketId(room, socket.id);
+    if (!player) return ack({ ok: false, error: 'Player not found.' });
+
+    const result = validateChatText(text);
+    if (!result.ok) return ack({ ok: false, error: result.message });
+    if (!chatLimiter.take(player.id)) {
+      return ack({ ok: false, error: "You're sending messages too fast. Wait a moment, then try again." });
+    }
+
+    io.to(room.code).emit('chat:message', addChatMessage(room, player, result.text));
     ack({ ok: true });
   });
 

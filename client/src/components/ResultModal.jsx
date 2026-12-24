@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import useFocusTrap from './useFocusTrap.js';
 import { useGame } from '../context/GameContext.jsx';
+import { useChat } from '../context/ChatContext.jsx';
+import { GameChatButton } from './ChatButton.jsx';
 import { playSfx } from '../audio/sfx.js';
 
 /** The outcome tone of the first ResultHeadline among `children` (searching fragments too). */
@@ -44,6 +46,7 @@ export function ResultHeadline({ tone = 'neutral', icon, children }) {
  * When a round ends the board is shown first, so everyone sees the move that
  * decided it (winning line, last capture…), then the sheet rises:
  *   reveal – board visible for `revealDelayMs`, with a "See result" bar
+ *            (longer if the chat is open: the sheet waits for it)
  *   open   – the result sheet
  *   peek   – sheet tucked away ("View board") to study the final position
  * Pass `revealDelayMs={0}` when there is nothing to look at (e.g. a player left).
@@ -62,6 +65,7 @@ export default function ResultModal({
 }) {
   const { nextRound, leaveRoom, lesson } = useGame();
   const isOpen = roundOver && !lesson; // a lesson says what happened in its own card
+  const { open: chatting } = useChat();
   const navigate = useNavigate();
   const primaryRef = useRef(null);
   const sheetRef = useRef(null);
@@ -87,9 +91,15 @@ export default function ResultModal({
       return undefined;
     }
     setStage('reveal');
+    return undefined;
+  }, [isOpen, revealDelayMs]);
+
+  useEffect(() => {
+    if (chatting && stage === 'open') setStage('reveal');
+    if (chatting || stage !== 'reveal') return undefined;
     const timer = setTimeout(() => setStage((s) => (s === 'reveal' ? 'open' : s)), revealDelayMs);
     return () => clearTimeout(timer);
-  }, [isOpen, revealDelayMs]);
+  }, [chatting, stage, revealDelayMs]);
 
   useEffect(() => {
     if (stage === 'open') (primaryRef.current || sheetRef.current)?.focus();
@@ -176,7 +186,8 @@ export default function ResultModal({
         tabIndex={-1}
         className="w-full sm:max-w-md max-h-[92dvh] flex flex-col glass-sheet rounded-t-panel sm:rounded-panel animate-pop-in outline-none"
       >
-        <div className="flex justify-end px-3 pt-3 -mb-2 sm:px-4">
+        <div className="flex items-center justify-end px-3 pt-3 -mb-2 sm:px-4">
+          <GameChatButton className="mr-auto text-muted hover:text-ink" />
           <button type="button" className="btn-quiet min-h-[34px] gap-1.5" onClick={() => setStage('peek')}>
             <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />

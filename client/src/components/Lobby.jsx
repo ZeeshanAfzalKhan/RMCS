@@ -4,6 +4,8 @@ import BotBadge from './BotBadge.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
 import SoundButton from './SoundButton.jsx';
 import RulesButton from './RulesSheet.jsx';
+import ChatButton from './ChatButton.jsx';
+import ChatPanel from './ChatPanel.jsx';
 import LeaveButton, { ConfirmDialog } from './LeaveButton.jsx';
 import usePageTitle from './usePageTitle.js';
 
@@ -33,6 +35,7 @@ export default function Lobby({ onLeave }) {
   const [removingId, setRemovingId] = useState(null); // request in flight
   const [confirmKick, setConfirmKick] = useState(null); // human awaiting confirmation
   const { room, playerId } = state;
+  const chatInput = useRef(null);
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef(null);
   useEffect(() => () => clearTimeout(copiedTimer.current), []);
@@ -58,6 +61,11 @@ export default function Lobby({ onLeave }) {
   const selectedDifficulty = botDifficulty ?? botConfig?.default;
   const isFull = playerCount >= maxPlayers;
   const missing = Math.max(0, minPlayers - playerCount);
+
+  function goToChat() {
+    document.getElementById('lobby-chat')?.scrollIntoView({ block: 'end' });
+    chatInput.current?.focus({ preventScroll: true });
+  }
 
   async function handleRemove(p) {
     if (removingId) return;
@@ -117,6 +125,7 @@ export default function Lobby({ onLeave }) {
           </span>
           <h1 className="font-display font-bold text-base sm:text-lg truncate">{gameMeta?.name || 'Lobby'}</h1>
           <div className="ml-auto flex items-center gap-1">
+            <ChatButton label={false} className="text-muted hover:text-ink hover:bg-surface/50" onClick={goToChat} />
             <RulesButton gameId={gameMeta?.id} />
             <SoundButton />
             <ThemeToggle />
@@ -239,71 +248,81 @@ export default function Lobby({ onLeave }) {
           </section>
         </div>
 
-        {/* Table settings */}
-        {optionDefs.length > 0 && (
-          <section className="panel p-4 sm:p-5 self-start" aria-labelledby="settings-heading">
-            <h2 id="settings-heading" className="font-display font-bold text-lg mb-3">
-              Table settings
-            </h2>
-            <div className="flex flex-col gap-4">
-              {optionDefs.map((opt) => {
-                if (opt.type !== 'select') return null;
-                const currentVal = options[opt.id] ?? opt.default;
-                const formatChoice = (c) =>
-                  opt.choiceLabels?.[String(c)] ?? (opt.id === 'gridSize' ? `${c}×${c}` : String(c));
+        <div className="flex flex-col gap-4 min-w-0">
+          {/* Table settings */}
+          {optionDefs.length > 0 && (
+            <section className="panel p-4 sm:p-5" aria-labelledby="settings-heading">
+              <h2 id="settings-heading" className="font-display font-bold text-lg mb-3">
+                Table settings
+              </h2>
+              <div className="flex flex-col gap-4">
+                {optionDefs.map((opt) => {
+                  if (opt.type !== 'select') return null;
+                  const currentVal = options[opt.id] ?? opt.default;
+                  const formatChoice = (c) =>
+                    opt.choiceLabels?.[String(c)] ?? (opt.id === 'gridSize' ? `${c}×${c}` : String(c));
 
-                return (
-                  <div key={opt.id}>
-                    <div className="flex items-baseline justify-between mb-1.5">
-                      <span className="label mb-0">{opt.label}</span>
-                      {!isHost && <span className="text-xs text-muted">Chosen by the host</span>}
+                  return (
+                    <div key={opt.id}>
+                      <div className="flex items-baseline justify-between mb-1.5">
+                        <span className="label mb-0">{opt.label}</span>
+                        {!isHost && <span className="text-xs text-muted">Chosen by the host</span>}
+                      </div>
+                      <div
+                        role="radiogroup"
+                        aria-label={opt.label}
+                        className="grid gap-1.5"
+                        style={{ gridTemplateColumns: `repeat(${Math.min(opt.choices.length, 4)}, minmax(0, 1fr))` }}
+                      >
+                        {opt.choices.map((choice, ci) => {
+                          const selected = currentVal === choice;
+                          const hasSelection = opt.choices.includes(currentVal);
+                          return (
+                            <button
+                              key={String(choice)}
+                              type="button"
+                              role="radio"
+                              aria-checked={selected}
+                              disabled={!isHost}
+                              // Radio group pattern: one Tab stop, arrows move and select.
+                              tabIndex={selected || (!hasSelection && ci === 0) ? 0 : -1}
+                              onKeyDown={(e) => {
+                                const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+                                if (!step || !isHost) return;
+                                e.preventDefault();
+                                const next = (ci + step + opt.choices.length) % opt.choices.length;
+                                e.currentTarget.parentElement?.children[next]?.focus();
+                                updateRoomOptions({ [opt.id]: opt.choices[next] });
+                              }}
+                              onClick={() => updateRoomOptions({ [opt.id]: choice })}
+                              className={`min-h-[44px] rounded-tile text-sm font-bold border transition ${
+                                selected
+                                  ? 'bg-lacquer text-on-lacquer border-lacquer'
+                                  : isHost
+                                  ? 'bg-surface/50 border-line hover:border-brass'
+                                  : 'bg-surface/40 border-line/60 text-muted cursor-default'
+                              }`}
+                            >
+                              {formatChoice(choice)}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                    <div
-                      role="radiogroup"
-                      aria-label={opt.label}
-                      className="grid gap-1.5"
-                      style={{ gridTemplateColumns: `repeat(${Math.min(opt.choices.length, 4)}, minmax(0, 1fr))` }}
-                    >
-                      {opt.choices.map((choice, ci) => {
-                        const selected = currentVal === choice;
-                        const hasSelection = opt.choices.includes(currentVal);
-                        return (
-                          <button
-                            key={String(choice)}
-                            type="button"
-                            role="radio"
-                            aria-checked={selected}
-                            disabled={!isHost}
-                            // Radio group pattern: one Tab stop, arrows move and select.
-                            tabIndex={selected || (!hasSelection && ci === 0) ? 0 : -1}
-                            onKeyDown={(e) => {
-                              const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-                              if (!step || !isHost) return;
-                              e.preventDefault();
-                              const next = (ci + step + opt.choices.length) % opt.choices.length;
-                              e.currentTarget.parentElement?.children[next]?.focus();
-                              updateRoomOptions({ [opt.id]: opt.choices[next] });
-                            }}
-                            onClick={() => updateRoomOptions({ [opt.id]: choice })}
-                            className={`min-h-[44px] rounded-tile text-sm font-bold border transition ${
-                              selected
-                                ? 'bg-lacquer text-on-lacquer border-lacquer'
-                                : isHost
-                                ? 'bg-surface/50 border-line hover:border-brass'
-                                : 'bg-surface/40 border-line/60 text-muted cursor-default'
-                            }`}
-                          >
-                            {formatChoice(choice)}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* The margin keeps it clear of the action bar when scrolled to. */}
+          <section id="lobby-chat" className="panel p-4 sm:p-5 scroll-mb-24" aria-labelledby="chat-heading">
+            <h2 id="chat-heading" className="font-display font-bold text-lg mb-2">
+              Chat
+            </h2>
+            <ChatPanel inputRef={chatInput} listClassName="h-40" />
           </section>
-        )}
+        </div>
       </main>
 
       {/* Action bar: always reachable at the bottom of the screen. */}

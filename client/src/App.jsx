@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { SocketProvider } from './context/SocketContext.jsx';
 import { GameProvider, useGame } from './context/GameContext.jsx';
+import { ChatProvider } from './context/ChatContext.jsx';
 import HubPage from './pages/HubPage.jsx';
 import GameLandingPage from './pages/GameLandingPage.jsx';
 import RoomPage from './pages/RoomPage.jsx';
@@ -10,6 +11,7 @@ import DisconnectBanner from './components/DisconnectBanner.jsx';
 import HostChangedBanner from './components/HostChangedBanner.jsx';
 import Toast from './components/Toast.jsx';
 import StallNotice from './components/StallNotice.jsx';
+import ChatSheet from './components/ChatSheet.jsx';
 import RouteFocus from './components/RouteFocus.jsx';
 import { ToastAnnouncer } from './components/Toast.jsx';
 
@@ -77,7 +79,10 @@ export default function App() {
     <BrowserRouter>
       <SocketProvider>
         <GameProvider>
-          <ParlourShell />
+          <ChatProvider>
+            <ParlourShell />
+            <ChatSheet />
+          </ChatProvider>
         </GameProvider>
       </SocketProvider>
     </BrowserRouter>

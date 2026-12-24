@@ -55,6 +55,7 @@ function makeRoom(code, gameId, game) {
     // stalled turn and remove an idle player.
     actorKey: '',
     turnSince: null,
+    chat: [], // latest messages, oldest first: { id, playerId, name, text }
   };
 }
 
@@ -321,6 +322,17 @@ export function startRoomGame(room, game) {
   room.phase = 'PLAYING';
   room.paused = false;
   noteTurn(room, game);
+}
+
+/** Messages a room keeps, for people who join or reconnect. */
+export const CHAT_HISTORY = 50;
+
+/** Add a (validated) chat message and return it. Ids rise by one per room. */
+export function addChatMessage(room, player, text) {
+  const message = { id: (room.chat.at(-1)?.id ?? 0) + 1, playerId: player.id, name: player.name, text };
+  room.chat.push(message);
+  if (room.chat.length > CHAT_HISTORY) room.chat.shift();
+  return message;
 }
 
 export function roomCount() {

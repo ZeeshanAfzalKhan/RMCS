@@ -62,5 +62,8 @@ export const createRoomLimiter = createLimiter({ capacity: 10, refillPerSec: 1 /
  */
 export const failedJoinLimiter = createLimiter({ capacity: 20, refillPerSec: 1 / 3 });
 
+/** Chat messages, per player: 5 at once, then one every 2 s. */
+export const chatLimiter = createLimiter({ capacity: 5, refillPerSec: 1 / 2 });
+
 /** Hard cap on live rooms (memory safety). Override with MAX_ROOMS. */
 export const MAX_ROOMS = Number(process.env.MAX_ROOMS) || 2000;

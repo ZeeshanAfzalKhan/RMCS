@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import RoomHeader from './RoomHeader.jsx';
 import Coach from './Coach.jsx';
+import { GameChatButton } from './ChatButton.jsx';
 import usePageTitle from './usePageTitle.js';
 import { useGame } from '../context/GameContext.jsx';
 import { soundFor, useMusicMood, useSfxOnChange } from '../audio/useSound.js';
@@ -108,12 +109,16 @@ export default function GameFrame({
 
       {/* One grid row: the status strip, plus the tutorial tip when learning. */}
       <div className="min-w-0">
-        <div className={`relative z-[9] px-safe py-2 transition-colors ${TONES[tone] || TONES.neutral}`} role="status" aria-live="polite">
-          <div className="max-w-6xl mx-auto flex items-center justify-between gap-3 min-h-[1.5rem]">
-            <p className="font-bold text-sm sm:text-base leading-tight truncate">{status}</p>
-            {round != null && !lesson && (
-              <span className="flex-shrink-0 text-xs sm:text-sm font-bold opacity-80">Round {round}</span>
-            )}
+        <div className={`relative z-[9] px-safe py-2 transition-colors ${TONES[tone] || TONES.neutral}`}>
+          <div className="max-w-6xl mx-auto flex items-center gap-3 min-h-[1.5rem]">
+            <div className="flex-1 min-w-0 flex items-center justify-between gap-3" role="status" aria-live="polite">
+              <p className="font-bold text-sm sm:text-base leading-tight truncate">{status}</p>
+              {round != null && !lesson && (
+                <span className="flex-shrink-0 text-xs sm:text-sm font-bold opacity-80">Round {round}</span>
+              )}
+            </div>
+            {/* A full-size button, without making the strip taller. */}
+            <GameChatButton className="-my-2 -mr-2 hover:bg-surface/20" />
           </div>
         </div>
         {!tipInRail && <div className="px-safe pt-2 empty:hidden">{coach}</div>}
