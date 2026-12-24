@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { getClientGame } from '../games/registry.js';
-import { tutorialFor } from '../games/tutorials.js';
+import { GUIDED_GAMES, tutorialFor } from '../games/tutorials.js';
 import { useGame, getRememberedName } from '../context/GameContext.jsx';
 import GameArt from '../components/GameArt.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
@@ -59,12 +59,12 @@ export default function GameLandingPage() {
     }
   }
 
-  // Raja Mantri has no computer players, so its lesson is a practice round
-  // that runs in the browser; the rest are a real game against an easy bot.
-  const practicePath = game.id === 'rmcs' ? '/learn/rmcs' : null;
+  // Guided games are taught in the browser; the rest are a real game against
+  // an easy bot, with tips.
+  const guided = GUIDED_GAMES.includes(game.id);
 
   async function handleLearn() {
-    if (practicePath) return navigate(practicePath);
+    if (guided) return navigate(`/learn/${game.id}`);
     setLoading(true);
     setLocalError('');
     setErrorField(null);
@@ -144,7 +144,7 @@ export default function GameLandingPage() {
                   type="button"
                   className="btn-secondary min-h-[40px] px-4"
                   onClick={handleLearn}
-                  disabled={loading || (!practicePath && !connected)}
+                  disabled={loading || (!guided && !connected)}
                 >
                   Learn to play
                 </button>

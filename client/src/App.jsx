@@ -14,6 +14,7 @@ import RouteFocus from './components/RouteFocus.jsx';
 import { ToastAnnouncer } from './components/Toast.jsx';
 
 const PracticePage = lazy(() => import('./games/rmcs/PracticePage.jsx'));
+const LessonPage = lazy(() => import('./pages/LessonPage.jsx'));
 
 function ParlourShell() {
   const { state, removeToast, dismissDisconnect, dismissHostChanged } = useGame();
@@ -54,6 +55,14 @@ function ParlourShell() {
           element={
             <Suspense fallback={null}>
               <PracticePage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/learn/:gameId"
+          element={
+            <Suspense fallback={null}>
+              <LessonPage />
             </Suspense>
           }
         />

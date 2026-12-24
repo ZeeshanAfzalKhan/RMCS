@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
+    "lessons": "node src/lessons/build.js",
     "test": "node --test src/tests/*.test.js"
   },
   "dependencies": {

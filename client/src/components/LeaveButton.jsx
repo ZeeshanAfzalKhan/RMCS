@@ -79,7 +79,7 @@ export default function LeaveButton({
   body = "You'll give up your seat. In two-player games this ends the match for your opponent.",
   onLeave,
 }) {
-  const { leaveRoom } = useGame();
+  const { leaveRoom, lesson } = useGame();
   const navigate = useNavigate();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -100,7 +100,7 @@ export default function LeaveButton({
 
   return (
     <>
-      <button type="button" className={className} onClick={() => setAsking(true)}>
+      <button type="button" className={className} onClick={() => (lesson ? confirm() : setAsking(true))}>
         {label}
       </button>
       {asking && (

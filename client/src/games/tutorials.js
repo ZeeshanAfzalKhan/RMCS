@@ -142,6 +142,13 @@ export const TUTORIALS = {
 
 export const tutorialFor = (gameId) => TUTORIALS[gameId] ?? null;
 
+/**
+ * Games taught at /learn/<id>, in the browser, before a real game: prepared
+ * lessons (server/src/lessons), or the practice round for Raja Mantri. The
+ * others go straight to a real game with the tips above.
+ */
+export const GUIDED_GAMES = ['rmcs', 'checkers', 'ludo', 'mancala'];
+
 /** The gentlest computer player each game offers (a dice race has only one level). */
 export const tutorialDifficulty = (gameId) => (gameId === 'snakesladders' ? 'normal' : 'easy');
 

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import RoomHeader from './RoomHeader.jsx';
 import Coach from './Coach.jsx';
 import usePageTitle from './usePageTitle.js';
+import { useGame } from '../context/GameContext.jsx';
 import { soundFor, useMusicMood, useSfxOnChange } from '../audio/useSound.js';
 
 // Frosted strip; on your turn it turns to lacquer gel.
@@ -78,6 +79,7 @@ export default function GameFrame({
   announceKey,
   sound,
 }) {
+  const { lesson } = useGame(); // set on a tutorial lesson, which has no rounds
   const moveMessage = useMoveAnnouncement(announce, announceKey);
   // Sound: the game's music mood, a move sound per event, a chime on your turn.
   const gameSound = soundFor(room.gameMeta?.id);
@@ -109,7 +111,7 @@ export default function GameFrame({
         <div className={`relative z-[9] px-safe py-2 transition-colors ${TONES[tone] || TONES.neutral}`} role="status" aria-live="polite">
           <div className="max-w-6xl mx-auto flex items-center justify-between gap-3 min-h-[1.5rem]">
             <p className="font-bold text-sm sm:text-base leading-tight truncate">{status}</p>
-            {round != null && (
+            {round != null && !lesson && (
               <span className="flex-shrink-0 text-xs sm:text-sm font-bold opacity-80">Round {round}</span>
             )}
           </div>

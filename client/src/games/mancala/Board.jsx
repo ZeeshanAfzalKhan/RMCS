@@ -230,7 +230,7 @@ export default function MancalaBoard({ view, me, send, room }) {
         )}
       </>
     );
-  } else if (view.phase === 'PLAYING') {
+  } else if (view.phase === 'PLAYING' && !view.moveCount) {
     caption = (
       <span>
         {view.seeds} seeds per pit · {nameOf(view.playerOrder.find((pid) => view.sides[pid] === 0))} moves first

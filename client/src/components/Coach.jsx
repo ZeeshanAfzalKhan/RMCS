@@ -1,14 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { useGame } from '../context/GameContext.jsx';
 import { clearTutorial, savedTutorialStep, saveTutorial, stepDone, stepText, tutorialFor } from '../games/tutorials.js';
+import TipCard, { TIP_BUTTON, TIP_QUIET } from './TipCard.jsx';
 
 /**
- * Tutorial tips, one at a time, placed by GameFrame (in the layout, so a
- * tip never covers a control). Renders nothing unless this
- * room was opened with "Learn to play". A tip moves on when the player does
- * what it asks, or with Next.
+ * Tutorial tips, one at a time, placed by GameFrame (in the layout, so a tip
+ * never covers a control). In a lesson (LessonPage) it shows the lesson's own
+ * card; in a room it renders nothing unless "Learn to play" opened it. A tip
+ * moves on when the player does what it asks, or with Next.
  */
 export default function Coach({ gameId, roomCode }) {
+  const { lesson } = useGame();
+  return lesson ? lesson.card : <RoomTips gameId={gameId} roomCode={roomCode} />;
+}
+
+function RoomTips({ gameId, roomCode }) {
   const { state } = useGame();
   const { gameView: view, playerId, myMoves } = state;
   const steps = tutorialFor(gameId);
@@ -37,23 +43,15 @@ export default function Coach({ gameId, roomCode }) {
   }
 
   return (
-    <section aria-label="Tutorial" className="w-full max-w-2xl mx-auto">
-      <div className="glass-sheet rounded-panel px-3 py-2 sm:px-4 flex flex-wrap sm:flex-nowrap short:flex-wrap items-center justify-end gap-x-3 gap-y-1">
-        <div className="w-full sm:w-auto sm:flex-1 short:w-full short:flex-none min-w-0" role="status" aria-live="polite" aria-atomic="true">
-          <p className="text-xs font-bold text-muted">
-            Tip {pos.step + 1} of {steps.length}
-          </p>
-          <p className="text-sm sm:text-base short:text-sm leading-snug text-ink">{stepText(step, view, playerId)}</p>
-        </div>
-        {!isLast && (
-          <button type="button" className="btn-quiet flex-shrink-0" onClick={finish}>
-            Skip tips
-          </button>
-        )}
-        <button type="button" className="btn-secondary min-h-[36px] px-4 text-sm flex-shrink-0" onClick={isLast ? finish : next}>
-          {isLast ? 'Done' : 'Next'}
+    <TipCard label={`Tip ${pos.step + 1} of ${steps.length}`} text={stepText(step, view, playerId)}>
+      {!isLast && (
+        <button type="button" className={TIP_QUIET} onClick={finish}>
+          Skip tips
         </button>
-      </div>
-    </section>
+      )}
+      <button type="button" className={TIP_BUTTON} onClick={isLast ? finish : next}>
+        {isLast ? 'Done' : 'Next'}
+      </button>
+    </TipCard>
   );
 }

@@ -1,10 +1,15 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { getGame, listGames } from '../games/index.js';
 import { computeScores } from '../games/rmcs/engine.js';
 import { currentActorIds } from '../botRunner.js';
 import { seededRng } from './seededRng.js';
-import { TUTORIALS, tutorialFor, tutorialDifficulty, stepDone, stepText } from '../../../client/src/games/tutorials.js';
+import { LESSON_SCRIPTS } from '../lessons/scripts.js';
+import { LESSONS_DIR, buildLessons } from '../lessons/build.js';
+import { isAsked, textAt, viewAfter } from '../../../client/src/games/lessons/lessonFlow.js';
+import { GUIDED_GAMES, TUTORIALS, tutorialFor, tutorialDifficulty, stepDone, stepText } from '../../../client/src/games/tutorials.js';
 import { ME, deal, guess, holderOf, look, reveal, suspects, viewOf } from '../../../client/src/games/rmcs/practice.js';
 
 const LEARNER = 'learner';
@@ -85,6 +90,67 @@ describe('Tutorials', () => {
       assertTexts(coach.texts, tutorialFor(id).length);
     });
   }
+});
+
+describe('Lessons', () => {
+  it('every guided game has lessons (Raja Mantri has its practice round)', () => {
+    assert.deepEqual(GUIDED_GAMES.filter((id) => id !== 'rmcs').sort(), Object.keys(LESSON_SCRIPTS).sort());
+  });
+
+  for (const id of Object.keys(LESSON_SCRIPTS)) {
+    const lessons = buildLessons(id); // throws if a scripted move is illegal
+
+    it(`${id}: the saved lessons match the scripts and the rules`, () => {
+      const saved = JSON.parse(fs.readFileSync(path.join(LESSONS_DIR, `${id}.json`), 'utf8'));
+      assert.deepEqual(saved, JSON.parse(JSON.stringify(lessons)), 'run: npm run lessons --prefix server');
+    });
+
+    it(`${id}: every lesson can be followed to its end`, () => {
+      for (const lesson of lessons) {
+        assertTexts([lesson.done, ...lesson.steps.filter((s) => s.say).map((s) => s.say)], 1 + lesson.steps.filter((s) => s.say).length);
+        lesson.steps.forEach((step, at) => {
+          const view = viewAfter(lesson, at);
+          const where = `${lesson.title}, step ${at + 1}`;
+          assert.ok(textAt(lesson, at), where);
+          if (step.kind === 'do') {
+            assert.equal(view.turnPlayerId, 'me', where);
+            assert.ok(isAsked(step, step.action.type, step.action.payload), where);
+            // Whenever another move is possible, a wrong one needs a hint.
+            if (step.action.type !== 'roll') assert.ok(step.hint, where);
+          }
+          if (step.kind === 'bot') assert.equal(view.turnPlayerId, 'bot', where);
+        });
+        assert.equal(textAt(lesson, lesson.steps.length), lesson.done);
+      }
+    });
+  }
+
+  it('only the asked move is accepted', () => {
+    const step = { kind: 'do', action: { type: 'move', payload: { from: 1, to: 2 } } };
+    assert.ok(isAsked(step, 'move', { from: 1, to: 2 }));
+    assert.ok(!isAsked(step, 'move', { from: 1, to: 3 }));
+    assert.ok(!isAsked(step, 'roll'));
+    assert.ok(!isAsked({ kind: 'read' }, 'move', { from: 1, to: 2 }));
+    assert.ok(!isAsked(undefined, 'move', {}));
+  });
+
+  it('the lessons show what they say', () => {
+    const last = (id, n) => {
+      const lesson = buildLessons(id)[n - 1];
+      return viewAfter(lesson, lesson.steps.length);
+    };
+    // One enemy piece is left each time: 2 - 1 capture, then 3 - 2 captures.
+    assert.deepEqual([2, 3].map((n) => last('checkers', n).pieceCounts.light), [1, 1]);
+    assert.ok(last('checkers', 4).board.some((p) => p?.king && p.color === 'dark'));
+    assert.equal(last('checkers', 5).winnerId, 'me');
+    assert.deepEqual(last('ludo', 2).tokens.bot, [-1, -1]);
+    // Same star square (8) for both, and nobody was sent back.
+    assert.deepEqual(last('ludo', 3).tokens, { me: [8, 15], bot: [34, -1] });
+    assert.deepEqual(last('ludo', 4).winners, ['me']);
+    assert.equal(last('mancala', 2).turnPlayerId, 'me');
+    assert.equal(last('mancala', 3).myStore, 8 + 6);
+    assert.deepEqual([last('mancala', 4).myStore, last('mancala', 4).theirStore], [27, 21]);
+  });
 });
 
 describe('Raja Mantri practice round', () => {

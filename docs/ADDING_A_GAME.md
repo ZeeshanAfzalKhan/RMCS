@@ -34,6 +34,7 @@ Adding a new game requires **only one server folder, one client folder, and one 
 2. Update `meta.js` with matching `id`, `name`, `tagline`, `icon`, `playerCountLabel`, `accentColor`, `rules`, and lazy-loaded `Board`.
    - Write the full rules in `rules.js` (`{ goal, sections: [{ title, points: [] }] }`). The **Rules** button in the landing page, lobby and in-game top bar shows them; include edge cases, what each table setting changes, and how the bots play.
    - Add 3 to 6 short tips to `client/src/games/tutorials.js`. The **Learn to play** button on the landing page starts a game against an easy bot and shows them one at a time; `tutorials.test.js` fails if a game has none.
+   - Optional: guided lessons on prepared positions, as in Checkers, Ludo and Mancala. Write them in `server/src/lessons/scripts.js`, add the selectors for the marker in `build.js`, run `npm run lessons --prefix server`, then add the game to `GUIDED_GAMES` (`tutorials.js`) and `LOADERS` (`LessonPage.jsx`). The lessons are played through your real `handleAction`, so rerun the command whenever the rules or `viewFor` change.
 3. Build your UI in `Board.jsx`. It receives only `{ view, me, send, room }`:
    - `view`: output of server `viewFor(state, playerId)`
    - `me`: current player `{ id, name, isHost, connected, isBot, difficulty, score }`

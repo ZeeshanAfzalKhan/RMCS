@@ -51,7 +51,7 @@ export function ResultHeadline({ tone = 'neutral', icon, children }) {
 export const RESULT_REVEAL_MS = 2000;
 
 export default function ResultModal({
-  isOpen,
+  isOpen: roundOver,
   ariaLabel = 'Round result',
   isHost,
   rematchLabel = 'Next Round',
@@ -60,7 +60,8 @@ export default function ResultModal({
   revealDelayMs = RESULT_REVEAL_MS,
   children,
 }) {
-  const { nextRound, leaveRoom } = useGame();
+  const { nextRound, leaveRoom, lesson } = useGame();
+  const isOpen = roundOver && !lesson; // a lesson says what happened in its own card
   const navigate = useNavigate();
   const primaryRef = useRef(null);
   const sheetRef = useRef(null);
