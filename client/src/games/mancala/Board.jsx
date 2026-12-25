@@ -268,10 +268,17 @@ export default function MancalaBoard({ view, me, send, room }) {
     const mine = side === near;
     const canPlay = mine && isMyTurn && !submitting && count > 0;
     const isSource = last?.from === idx;
-    const isLanding = landing === idx && !last?.capture;
+    const isLanding = landing === idx;
+    const isCaptured = !isLanding && taken.has(idx);
     const owner = mine ? (seated ? 'Your' : `${nearName}'s`) : `${farName}'s`;
     const label = `${owner} pit ${rel + 1}: ${count} ${count === 1 ? 'seed' : 'seeds'}`;
-    const ring = isLanding ? 'border-brass border-2' : isSource ? 'border-brass/70 border-dashed border-2' : 'border-line';
+    const ring = isLanding || isCaptured
+      ? 'border-last border-[3px]'
+      : isSource
+      ? 'border-last border-dashed border-[3px]'
+      : pathOrder.has(idx)
+      ? 'border-last/60 border-2'
+      : 'border-line';
     const content = (
       <>
         <Pebbles count={count} />
@@ -312,6 +319,8 @@ export default function MancalaBoard({ view, me, send, room }) {
     const idx = storeIdx(side);
     const count = pits[idx];
     const mine = side === near;
+    // The last move put seeds in this store, by sowing or by a capture.
+    const gained = pathOrder.has(idx) || (!!last?.capture && last.side === side);
     const name = mine ? (seated ? 'Your store' : `${nearName}'s store`) : `${farName}'s store`;
     return (
       <div key={idx} className="mc-cell" style={cellStyle(idx)}>
@@ -319,8 +328,8 @@ export default function MancalaBoard({ view, me, send, room }) {
           role="img"
           aria-label={`${name}: ${count} ${count === 1 ? 'seed' : 'seeds'}`}
           className={`${cupBase} rounded-[999px] flex flex-col items-center justify-between py-[8%] px-1 ${
-            mine ? 'bg-lacquer/10 border-lacquer/40' : 'bg-peacock/10 border-peacock/40'
-          } ${landing === idx ? 'border-2 border-brass' : ''}`}
+            mine ? 'bg-lacquer/10' : 'bg-peacock/10'
+          } ${gained ? 'border-[3px] border-last' : mine ? 'border-lacquer/40' : 'border-peacock/40'}`}
         >
           <Pebbles count={count} max={36} radius={5} spread={40} />
           <span className="mc-label relative font-bold text-muted truncate max-w-full px-1 bg-surface/80 rounded-full">
@@ -370,6 +379,7 @@ export default function MancalaBoard({ view, me, send, room }) {
       fill
       announce={announce}
       announceKey={announceKey}
+      lastMove={null} // the caption above the board says it
       sound={view.lastMove?.capture ? 'capture' : 'seeds'}
       overlay={
         <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} revealDelayMs={view.abortedReason ? 0 : undefined} rematchLabel="Rematch">

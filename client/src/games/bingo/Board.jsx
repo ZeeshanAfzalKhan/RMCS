@@ -285,7 +285,7 @@ export default function BingoBoard({ view, me, send, room }) {
 
               let label = `Row ${row}, column ${col}: `;
               if (n === null) label += 'empty';
-              else label += `${n}${isCalled ? ', called' : ''}${onLine ? ', on a complete line' : ''}`;
+              else label += `${n}${isCalled ? ', called' : ''}${isLast ? ', last call' : ''}${onLine ? ', on a complete line' : ''}`;
 
               return (
                 <button
@@ -308,7 +308,7 @@ export default function BingoBoard({ view, me, send, room }) {
                       : n === null
                       ? 'bg-surface-2/40 border-dashed border-line text-muted'
                       : 'bg-surface border-line text-ink'
-                  } ${isLast ? 'ring-2 ring-lacquer ring-offset-1 ring-offset-surface' : ''} ${
+                  } ${isLast ? 'ring-[3px] ring-last ring-offset-1 ring-offset-surface' : ''} ${
                     canCall || (canSetup && n === null)
                       ? 'cursor-pointer hover:border-brass hover:bg-surface-2 active:scale-[0.96]'
                       : canSetup

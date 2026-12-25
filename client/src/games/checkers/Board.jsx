@@ -69,9 +69,13 @@ function describeLastMove(view, me, room) {
   if (!last) return '';
   const nameOf = (id) => (id === me?.id ? 'You' : room.players.find((p) => p.id === id)?.name || 'Opponent');
   const who = nameOf(last.by);
+  const path = last.path ?? [last.from, last.to];
+  const captures = last.captures ?? [last.captured];
   let text =
     last.captured != null
-      ? `${who} jumped from ${squareName(last.from)} to ${squareName(last.to)}, capturing the piece on ${squareName(last.captured)}`
+      ? `${who} jumped from ${path.map(squareName).join(' to ')}, capturing ${
+          captures.length > 1 ? `${captures.length} pieces` : `the piece on ${squareName(last.captured)}`
+        }`
       : `${who} moved from ${squareName(last.from)} to ${squareName(last.to)}`;
   if (last.crowned) text += ' and was crowned king';
   if (view.phase === 'PLAYING' && view.mustContinueFrom != null) text += '; the jump continues';
@@ -106,6 +110,9 @@ export default function CheckersBoard({ view, me, send, room }) {
   const selected = isMyTurn ? (movable.has(picked) ? picked : autoPick) : null;
   const targets = new Map(myMoves.filter((m) => m.from === selected).map((m) => [m.to, m]));
   const last = view.lastMove;
+  // A multi-jump is one move: mark every square it touched, not only the last hop.
+  const lastPath = last ? last.path ?? [last.from, last.to] : [];
+  const lastTaken = new Set(last ? last.captures ?? (last.captured != null ? [last.captured] : []) : []);
   const announce = describeLastMove(view, me, room);
   const capturedTotal = Object.values(view.captured || {}).reduce((a, b) => a + b, 0);
   const announceKey = last
@@ -227,13 +234,16 @@ export default function CheckersBoard({ view, me, send, room }) {
                   const isSelected = selected === idx;
                   const target = targets.get(idx);
                   const canPick = movable.has(idx) && view.mustContinueFrom == null && !submitting;
-                  const isLastSquare = last && (last.from === idx || last.to === idx);
+                  const isLastTo = last?.to === idx;
+                  const isLastFrom = !isLastTo && lastPath.includes(idx);
+                  const isLastTaken = lastTaken.has(idx) && !piece;
                   const interactive = !!target || canPick;
                   const forcedGlow = isMyTurn && mustCapture && movable.has(idx) && !isSelected;
 
                   let label = `${squareName(idx)}: `;
                   if (piece) label += `${PIECE[piece.color].name} ${piece.king ? 'king' : 'man'}`;
                   else label += playable ? 'empty' : 'unused square';
+                  if (isLastTo) label += ', last move';
                   if (isSelected) label += ', selected';
                   else if (canPick) label += mustCapture ? ', can capture' : ', can move';
                   if (target) label += target.capture ? ', jump here to capture' : ', move here';
@@ -255,10 +265,18 @@ export default function CheckersBoard({ view, me, send, room }) {
                         interactive ? 'cursor-pointer' : 'cursor-default'
                       } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brass`}
                     >
-                      <span
-                        className={`absolute inset-0 ${isLastSquare ? 'bg-peacock/60' : 'bg-peacock/40'}`}
-                        aria-hidden="true"
-                      />
+                      <span className="absolute inset-0 bg-peacock/40" aria-hidden="true" />
+                      {isLastTo && (
+                        <span className="absolute inset-0 bg-last/25 ring-[3px] ring-inset ring-last" aria-hidden="true" />
+                      )}
+                      {isLastFrom && (
+                        <span className="absolute inset-0 bg-last/20 border-[3px] border-dashed border-last" aria-hidden="true" />
+                      )}
+                      {isLastTaken && (
+                        <svg viewBox="0 0 40 40" className="absolute inset-[28%]" aria-hidden="true">
+                          <path d="M8 8 L32 32 M32 8 L8 32" className="stroke-last" strokeWidth="6" strokeLinecap="round" />
+                        </svg>
+                      )}
                       {piece && (
                         <span
                           className={`relative w-[80%] h-[80%] rounded-full transition ${

@@ -63,6 +63,11 @@ function useShortScreen() {
  *   announceKey  – changes whenever a new move/event happens (e.g. a move
  *                  counter or `${player}-${index}`); triggers the announcement
  *
+ * Last move: the latest move also stays written under the status, so anyone who
+ * looked away can read it. It is `announce` unless `lastMove` is passed: other
+ * text (e.g. to not give away a rolling die), or null when the board has its
+ * own caption for it.
+ *
  * Sound: each announceKey change also plays the game's move sound (see
  * audio/useSound.js). Pass `sound` to choose the effect for the latest event
  * ('capture', 'splash'…), or null for none.
@@ -78,6 +83,7 @@ export default function GameFrame({
   fill = false,
   announce,
   announceKey,
+  lastMove = announce,
   sound,
 }) {
   const { lesson } = useGame(); // set on a tutorial lesson, which has no rounds
@@ -111,10 +117,18 @@ export default function GameFrame({
       <div className="min-w-0">
         <div className={`relative z-[9] px-safe py-2 transition-colors ${TONES[tone] || TONES.neutral}`}>
           <div className="max-w-6xl mx-auto flex items-center gap-3 min-h-[1.5rem]">
-            <div className="flex-1 min-w-0 flex items-center justify-between gap-3" role="status" aria-live="polite">
-              <p className="font-bold text-sm sm:text-base leading-tight truncate">{status}</p>
-              {round != null && !lesson && (
-                <span className="flex-shrink-0 text-xs sm:text-sm font-bold opacity-80">Round {round}</span>
+            <div className="flex-1 min-w-0 short:flex short:items-center short:gap-4">
+              <div className="flex-1 min-w-0 flex items-center justify-between gap-3" role="status" aria-live="polite">
+                <p className="font-bold text-sm sm:text-base leading-tight truncate">{status}</p>
+                {round != null && !lesson && (
+                  <span className="flex-shrink-0 text-xs sm:text-sm font-bold opacity-80">Round {round}</span>
+                )}
+              </div>
+              {/* Outside the live region: the log below already speaks each move. */}
+              {lastMove && !lesson && (
+                <p className="mt-0.5 short:mt-0 short:flex-1 min-w-0 text-xs sm:text-sm leading-tight line-clamp-2 short:line-clamp-1">
+                  <span className="font-bold">Last move:</span> {lastMove}
+                </p>
               )}
             </div>
             {/* A full-size button, without making the strip taller. */}

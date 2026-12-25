@@ -242,7 +242,9 @@ export default function LiarsDiceBoard({ view, me, send, room }) {
             ) : (
               <ol className="flex flex-col-reverse gap-1">
                 {history.map((b, i) => (
-                  <li key={i} className={`flex items-center justify-between gap-2 text-sm ${i === history.length - 1 ? 'font-bold' : 'text-muted'}`}>
+                  <li key={i} className={`flex items-center justify-between gap-2 text-sm ${
+                      i === history.length - 1 ? 'font-bold rounded-md border-l-4 border-last bg-last/15 px-2 py-0.5' : 'text-muted'
+                    }`}>
                     <span className="truncate">{nameOf(b.playerId)}</span>
                     <BidLabel bid={b} size="w-5 h-5" />
                   </li>

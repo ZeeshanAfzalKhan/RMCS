@@ -106,7 +106,17 @@ export function handleAction(state, playerId, action) {
   }
 
   const { board, captured, crowned } = applyStep(state.board, step);
-  const lastMove = { from, to, captured, crowned, by: playerId };
+  // `path` and `captures` cover the whole move, including earlier jumps this turn.
+  const earlier = state.mustContinueFrom !== null ? state.lastMove : null;
+  const lastMove = {
+    from,
+    to,
+    captured,
+    crowned,
+    by: playerId,
+    path: [...(earlier?.path ?? [from]), to],
+    captures: [...(earlier?.captures ?? []), ...(captured !== null ? [captured] : [])],
+  };
 
   // Multi-jump: the same piece must keep capturing (unless it was just crowned).
   if (captured !== null && !crowned && pieceCaptures(board, to).length > 0) {

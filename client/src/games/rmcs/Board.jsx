@@ -138,6 +138,7 @@ export default function RMCSBoard({ view, me, send, room }) {
       fill
       announce={announce}
       announceKey={announceKey}
+      lastMove={view.phase === 'VIEWING' ? null : announce}
       overlay={
         <ResultModal isOpen={view.phase === 'RESULT' && !!roundResult} isHost={isHost} rematchLabel="Next Round">
           {roundResult && (

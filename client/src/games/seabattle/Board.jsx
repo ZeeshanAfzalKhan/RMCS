@@ -91,6 +91,15 @@ function MissDot({ pop = false }) {
   return <span className={`block w-[24%] aspect-square rounded-full bg-ink/45 ${pop ? 'sb-pop' : ''}`} aria-hidden="true" />;
 }
 
+/** A shot marker; the latest shot of the game is boxed so it can't be missed. */
+function Shot({ hit, last, small = false }) {
+  const mark = hit ? <Burst small={small} pop={last} /> : <MissDot pop={last} />;
+  if (!last) return mark;
+  return (
+    <span className="w-full h-full flex items-center justify-center bg-last/25 ring-2 ring-inset ring-last">{mark}</span>
+  );
+}
+
 /** A ship outline drawn over the water, from its cell list. */
 function ShipShape({ cells, className }) {
   const rows = cells.map((c) => Math.floor(c / SIZE));
@@ -601,13 +610,7 @@ export default function SeaBattleBoard({ view, me, send, room }) {
               return sunkByCell.has(i) ? `${coord(i)}: hit, ${sunkByCell.get(i)} sunk` : `${coord(i)}: hit`;
             }}
             renderCell={(i) =>
-              myShots.has(i) ? (
-                myShots.get(i) ? (
-                  <Burst pop={i === lastMine} />
-                ) : (
-                  <MissDot pop={i === lastMine} />
-                )
-              ) : null
+              myShots.has(i) ? <Shot hit={myShots.get(i)} last={i === lastMine} /> : null
             }
           />
         </div>
@@ -620,13 +623,7 @@ export default function SeaBattleBoard({ view, me, send, room }) {
               label={`Your fleet: ${myAfloat} of ${fleetSpec.length} ships afloat, ${view.incoming?.length ?? 0} shots taken`}
               ships={myShipsDrawn}
               renderCell={(i) =>
-                incoming.has(i) ? (
-                  incoming.get(i) ? (
-                    <Burst small pop={i === lastTheirs} />
-                  ) : (
-                    <MissDot pop={i === lastTheirs} />
-                  )
-                ) : null
+                incoming.has(i) ? <Shot small hit={incoming.get(i)} last={i === lastTheirs} /> : null
               }
             />
           </div>

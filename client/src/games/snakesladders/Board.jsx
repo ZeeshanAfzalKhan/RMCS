@@ -320,6 +320,11 @@ export default function SnakesLaddersBoard({ view, me, send, room }) {
 
   const boardWidth = { width: 'min(100cqw, calc(100cqh - 5rem), 46rem)' };
   const lr = view.lastRoll;
+  // Marked once the pawn has arrived, so the squares don't give the roll away.
+  const lastShown = lr && !rollingNow && !override ? lr : null;
+  const lastTrail = lastShown
+    ? [lastShown.from, ...(lastShown.via ? [Math.min(100, lastShown.from + lastShown.value)] : []), lastShown.to].map(center)
+    : [];
   const announce = describeRoll(lr, nameOf, me);
   const announceKey = lr ? `${view.roundNumber}-${view.rollCount}` : null;
 
@@ -334,6 +339,7 @@ export default function SnakesLaddersBoard({ view, me, send, room }) {
       fill
       announce={announce}
       announceKey={announceKey}
+      lastMove={null} // the caption beside the die says it
     >
       <div className="w-full h-full flex flex-col items-center justify-center gap-2">
         <div className="aspect-square panel shadow-tray p-[1.2%]" style={boardWidth}>
@@ -364,20 +370,24 @@ export default function SnakesLaddersBoard({ view, me, send, room }) {
               HOME
             </text>
 
-            {/* Last move trail */}
-            {lr && lr.from !== lr.to && lr.from > 0 && (
-              <line
-                x1={center(lr.from).x}
-                y1={center(lr.from).y}
-                x2={center(lr.to).x}
-                y2={center(lr.to).y}
-                className="stroke-ink/30"
-                strokeWidth="5"
-                strokeDasharray="4 12"
-                strokeLinecap="round"
-                aria-hidden="true"
-              />
-            )}
+            {/* Last move: dashed where the pawn left, solid where it ended. */}
+            {lastShown &&
+              [lastShown.from, lastShown.to]
+                .filter((sq, k) => sq > 0 && (k === 1 || sq !== lastShown.to))
+                .map((sq) => (
+                  <rect
+                    key={`last-${sq}`}
+                    x={center(sq).x - CELL / 2 + 5}
+                    y={center(sq).y - CELL / 2 + 5}
+                    width={CELL - 10}
+                    height={CELL - 10}
+                    rx="10"
+                    className="fill-last/20 stroke-last"
+                    strokeWidth="8"
+                    strokeDasharray={sq === lastShown.to ? undefined : '16 10'}
+                    aria-hidden="true"
+                  />
+                ))}
 
             {Object.entries(ladders).map(([a, b]) => (
               <Ladder key={`l${a}`} from={Number(a)} to={b} />
@@ -385,6 +395,18 @@ export default function SnakesLaddersBoard({ view, me, send, room }) {
             {Object.entries(snakes).map(([a, b], i) => (
               <Snake key={`s${a}`} head={Number(a)} tail={b} tone={SNAKE_TONES[i % 2]} />
             ))}
+
+            {lastShown && lastShown.from !== lastShown.to && (
+              <polyline
+                points={lastTrail.map((p) => `${p.x},${p.y}`).join(' ')}
+                className="fill-none stroke-last"
+                strokeWidth="7"
+                strokeDasharray="2 15"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              />
+            )}
 
             {/* Pawns */}
             {order.map((pid) => {

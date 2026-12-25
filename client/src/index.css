@@ -31,6 +31,7 @@
   --p2: 24 98 110;
   --p3: 58 112 50;
   --p4: 150 92 16;            /* 5.3:1 under light text */
+  --last: 126 34 206;         /* latest move: a violet no piece or board uses */
 
   /* Glass */
   --glass: 255 252 246;       /* frost tint */
@@ -72,6 +73,7 @@
     --p2: 110 192 204;
     --p3: 146 204 126;
     --p4: 236 176 84;
+    --last: 214 160 255;
     --glass: 46 32 40;
     --glass-alpha: 0.38;
     --glass-strong-alpha: 0.84;
@@ -110,6 +112,7 @@
   --p2: 110 192 204;
   --p3: 146 204 126;
   --p4: 236 176 84;
+  --last: 214 160 255;
   --glass: 46 32 40;
   --glass-alpha: 0.38;
   --glass-strong-alpha: 0.84;
@@ -604,8 +607,16 @@
   animation: last-move-pulse 1.4s ease-in-out infinite;
 }
 
+/* The latest-move mark; delay it (animationDelay) until the piece has arrived. */
+@keyframes last-move-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.last-move-in { animation: last-move-in 0.25s ease-out both; }
+
 @media (prefers-reduced-motion: reduce) {
   .win-strike,
+  .last-move-in,
   .last-move-pulse {
     animation: none;
   }

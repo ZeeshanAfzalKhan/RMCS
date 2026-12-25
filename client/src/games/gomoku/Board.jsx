@@ -289,7 +289,9 @@ export default function GomokuBoard({ view, me, send, room }) {
               />
             ))}
             {lastIndex !== null && view.phase === 'PLAYING' && (
-              <circle cx={px(lastIndex % size)} cy={px(Math.floor(lastIndex / size))} r="1.3" className="fill-lacquer" />
+              <g className="fill-none stroke-last" pointerEvents="none">
+                <circle cx={px(lastIndex % size)} cy={px(Math.floor(lastIndex / size))} r={STONE_R} strokeWidth="1.3" />
+              </g>
             )}
             {lastIndex !== null && view.phase === 'RESULT' && !view.abortedReason && (
               <circle
@@ -297,7 +299,7 @@ export default function GomokuBoard({ view, me, send, room }) {
                 cy={px(Math.floor(lastIndex / size))}
                 r={STONE_R + 2}
                 fill="none"
-                className="stroke-brass last-move-pulse"
+                className="stroke-last last-move-pulse"
                 strokeWidth="0.7"
                 strokeDasharray="1.4 1"
                 pointerEvents="none"
@@ -313,7 +315,7 @@ export default function GomokuBoard({ view, me, send, room }) {
                   const playable = canAct && owner === null;
                   const label = `${pointName(i, size)}, ${
                     owner ? `${STONE[view.stones?.[owner]]?.name.toLowerCase() ?? ''} stone` : 'empty'
-                  }`;
+                  }${i === lastIndex ? ', last move' : ''}`;
                   return (
                     <rect
                       key={i}

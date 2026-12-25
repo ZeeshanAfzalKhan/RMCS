@@ -225,8 +225,9 @@ export default function ReversiBoard({ view, me, send, room }) {
                       {/* Felt tint */}
                       <span className={`absolute inset-0 ${isLast ? 'bg-peacock/40' : 'bg-peacock/25'}`} aria-hidden="true" />
                       {isLast && (
-                        <span className="absolute inset-[6%] rounded-[18%] ring-2 ring-inset ring-ink/50" aria-hidden="true" />
+                        <span className="absolute inset-0 bg-last/25 ring-[3px] ring-inset ring-last" aria-hidden="true" />
                       )}
+                      {isFlipped && !isLast && <span className="absolute inset-0 bg-last/25" aria-hidden="true" />}
                       {cell ? (
                         <Disc
                           key={`${idx}-${cell}-${animClass ? view.lastMove : 'still'}`}

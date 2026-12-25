@@ -85,6 +85,10 @@ describe('Checkers plugin', () => {
     const second = move(first.state, 'p1', 35, 17);
     assert.ok(second.state, second.error);
     assert.equal(second.state.mustContinueFrom, null);
+    // Both jumps are kept, so every player can be shown the whole move.
+    assert.equal(second.state.lastMove.path.length, 3);
+    assert.deepEqual(second.state.lastMove.path.slice(0, 2), first.state.lastMove.path);
+    assert.deepEqual(second.state.lastMove.captures, [first.state.lastMove.captured, second.state.lastMove.captured]);
     assert.equal(second.state.turnPlayerId, 'p2');
     assert.deepEqual(countPieces(second.state.board), { dark: 2, light: 1 });
     assert.equal(checkers.viewFor(second.state, 'p2').captured.p1, 11);

@@ -258,6 +258,8 @@ export default function MemoryBoard({ view, me, send, room }) {
             const isMatched = owner !== undefined;
             const isMiss = mismatch.has(i);
             const isFlipped = flipped.includes(i);
+            // The latest card turned, or the latest pair (matched or not).
+            const isLast = flipped.length ? isFlipped : up && !!ev?.indices.includes(i);
             const canFlip = isMyTurn && !submitting && !isMatched && !isFlipped;
             const m = up ? motif(face) : null;
 
@@ -279,7 +281,7 @@ export default function MemoryBoard({ view, me, send, room }) {
                 aria-label={label}
                 className={`mm-card relative rounded-tile select-none ${
                   canFlip ? 'cursor-pointer hover:-translate-y-0.5 active:scale-[0.97] transition-transform' : 'cursor-default'
-                } ${isMatched ? 'opacity-75' : ''}`}
+                } ${isMatched && !isLast ? 'opacity-75' : ''}`}
               >
                 <span className="mm-inner">
                   <span className="mm-side mm-back rounded-tile border border-brass/60 shadow-lift" aria-hidden="true" />
@@ -289,8 +291,8 @@ export default function MemoryBoard({ view, me, send, room }) {
                         ? colourOf(owner).card
                         : isMiss
                         ? 'bg-surface border-danger/70'
-                        : 'bg-surface border-brass ring-2 ring-brass/40'
-                    }`}
+                        : 'bg-surface border-brass'
+                    } ${isLast ? 'ring-[3px] ring-last' : ''}`}
                     aria-hidden="true"
                   >
                     {m && <span className="mm-emoji">{m.emoji}</span>}

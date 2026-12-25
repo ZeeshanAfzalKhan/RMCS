@@ -33,6 +33,7 @@ export default {
         success: v('success'),
         danger: v('danger'),
         warn: v('warn'),
+        last: v('last'), // the latest move, on every board
         p1: v('p1'),
         p2: v('p2'),
         p3: v('p3'),

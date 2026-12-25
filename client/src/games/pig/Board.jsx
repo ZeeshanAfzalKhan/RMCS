@@ -192,6 +192,7 @@ export default function PigBoard({ view, me, send, room }) {
       fill
       announce={announce}
       announceKey={announceKey}
+      lastMove={null} // the caption above the die says it
       sound={announceKey?.includes('-roll-') ? null : latestLog?.type === 'bust' ? 'miss' : latestLog?.type === 'hold' ? 'score' : null}
       overlay={
         <ResultModal isOpen={view.phase === 'RESULT'} isHost={isHost} revealDelayMs={view.abortedReason ? 0 : undefined} rematchLabel="Next Round">
@@ -298,8 +299,13 @@ export default function PigBoard({ view, me, send, room }) {
             <p className="text-sm text-muted">No turns yet. Roll as often as you dare; a 1 wipes the turn.</p>
           ) : (
             <ol className="min-h-0 overflow-y-auto overscroll-contain flex flex-col gap-1 text-sm">
-              {log.map((e) => (
-                <li key={e.seq} className="flex items-center gap-2 leading-snug animate-fade-in">
+              {log.map((e, i) => (
+                <li
+                  key={e.seq}
+                  className={`flex items-center gap-2 leading-snug animate-fade-in ${
+                    i === 0 ? 'rounded-md border-l-4 border-last bg-last/15 px-2 py-0.5 font-bold' : ''
+                  }`}
+                >
                   <span className={`w-2 h-2 rounded-full flex-shrink-0 ${LOG_TONE[e.type] ?? 'bg-muted'}`} aria-hidden="true" />
                   <span className={e.type === 'win' ? 'font-bold' : ''}>{logText(e)}</span>
                 </li>

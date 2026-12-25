@@ -399,7 +399,20 @@ export default function LudoBoard({ view, me, send, room }) {
   }
   // Movable tokens last so they sit on top and catch taps.
   tokens.sort((a, b) => Number(a.pid === me?.id && movable.has(a.index)) - Number(b.pid === me?.id && movable.has(b.index)));
-  const lastMoved = ev?.type === 'move' ? `${ev.playerId}-${ev.token}` : null;
+  // The latest token move stays marked while later players roll without moving.
+  const lastEv = ev?.type === 'move' ? ev : [...(view.log ?? [])].reverse().find((e) => e.type === 'move');
+  const lastSeat = lastEv ? colors[lastEv.playerId] : null;
+  const lastMoved = lastSeat != null ? `${lastEv.playerId}-${lastEv.token}` : null;
+  const lastSquares =
+    lastSeat != null
+      ? [lastEv.from, lastEv.to]
+          .map((p, k) => ({ p, isTo: k === 1, ...placeOf(lastSeat, p, lastEv.token, tokensEach) }))
+          .filter(({ p }) => p < HOME) // the centre is under the die
+      : [];
+  // Written last move: the previous one stays up while a player is still moving,
+  // and a roll that ends the turn isn't given away before the die lands.
+  const lastMoveText =
+    freshRoll && phase !== 'MOVE' && ev?.type !== 'move' ? 'Rolling…' : describeLastEvent({ ...view, phase: 'ROLL' }, me, nameOf).text;
   const tokenRadius = tokensEach === 2 ? 0.36 : 0.33;
 
   // ── Player rail ────────────────────────────────────────────────
@@ -454,6 +467,7 @@ export default function LudoBoard({ view, me, send, room }) {
       overlay={overlay}
       announce={announce}
       announceKey={announceKey}
+      lastMove={lastMoveText}
     >
       <style>{`
         @keyframes ludo-glow { 0%, 100% { transform: scale(1); opacity: 0.85; } 50% { transform: scale(1.35); opacity: 0.25; } }
@@ -471,6 +485,22 @@ export default function LudoBoard({ view, me, send, room }) {
           <div className="relative w-full h-full">
             <svg viewBox="0 0 15 15" className="w-full h-full block select-none" role="group" aria-label="Ludo board">
               <BoardArt seatsInPlay={seatsInPlay} />
+
+              {/* Last move: dashed where the token left, solid where it landed. */}
+              {lastSquares.map(({ p, isTo, x, y }) => (
+                <rect
+                  key={isTo ? 'last-to' : 'last-from'}
+                  x={x - 0.44}
+                  y={y - 0.44}
+                  width="0.88"
+                  height="0.88"
+                  rx={p === BASE ? 0.44 : 0.1}
+                  className="fill-last/25 stroke-last"
+                  strokeWidth="0.12"
+                  strokeDasharray={isTo ? undefined : '0.2 0.13'}
+                  aria-hidden="true"
+                />
+              ))}
 
               {tokens.map((t) => {
                 const st = SEAT_STYLES[t.seat];
@@ -503,7 +533,7 @@ export default function LudoBoard({ view, me, send, room }) {
                     {canTap && <circle r="0.9" fill="transparent" />}
                     {canTap && <circle r={tokenRadius + 0.14} className="fill-brass ludo-glow" />}
                     {isLast && (
-                      <circle r={tokenRadius + 0.13} className="fill-none stroke-brass" strokeWidth="0.08" strokeDasharray="0.16 0.1" />
+                      <circle r={tokenRadius + 0.13} className="fill-none stroke-last" strokeWidth="0.11" />
                     )}
                     <circle cy="0.05" r={tokenRadius} className="fill-ink/25" />
                     <circle r={tokenRadius} className={`${st.fill} stroke-surface`} strokeWidth="0.09" />

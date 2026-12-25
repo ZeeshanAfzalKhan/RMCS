@@ -127,6 +127,8 @@ export default function DotsAndBoxesBoard({ view, me, send, room }) {
   const isLastEdge = (orientation, row, col) =>
     lastMove && lastMove.orientation === orientation && lastMove.row === row && lastMove.col === col;
 
+  const isLastBox = (row, col) => !!lastMove?.completedBoxes?.some((b) => b.row === row && b.col === col);
+
   /** One drawable line (horizontal or vertical), with a generous hit area. */
   function renderEdge(orientation, r, c, ownerId) {
     const isH = orientation === 'h';
@@ -155,7 +157,7 @@ export default function DotsAndBoxesBoard({ view, me, send, room }) {
         aria-disabled={!canPlay}
         aria-label={`${isH ? 'Horizontal' : 'Vertical'} line, row ${r + 1}, column ${c + 1}${
           isDrawn ? `, drawn by ${ownerInfo?.name || 'a player'}` : ', open'
-        }`}
+        }${isLastEdge(orientation, r, c) ? ', last move' : ''}`}
         onClick={() => canPlay && handleEdgeClick(orientation, r, c)}
         onKeyDown={(e) => canPlay && handleEdgeKeyDown(e, orientation, r, c)}
         onMouseEnter={hover}
@@ -172,7 +174,7 @@ export default function DotsAndBoxesBoard({ view, me, send, room }) {
           fill="transparent"
         />
         {isLastEdge(orientation, r, c) && (
-          <line x1={x1} y1={y1} x2={x2} y2={y2} className="stroke-brass" strokeWidth="12" strokeLinecap="round" opacity="0.4" />
+          <line x1={x1} y1={y1} x2={x2} y2={y2} className="stroke-last" strokeWidth="16" strokeLinecap="round" opacity="0.55" />
         )}
         <line
           x1={x1}
@@ -270,6 +272,9 @@ export default function DotsAndBoxesBoard({ view, me, send, room }) {
                 return (
                   <g key={`box-${r}-${c}`} className="animate-box-pop">
                     <rect x={x + 4} y={y + 4} width={CELL - 8} height={CELL - 8} rx="6" className={info?.palette.box || 'fill-ink/10'} />
+                    {isLastBox(r, c) && (
+                      <rect x={x + 7} y={y + 7} width={CELL - 14} height={CELL - 14} rx="5" fill="none" className="stroke-last" strokeWidth="3" />
+                    )}
                     <text
                       x={x + CELL / 2}
                       y={y + CELL / 2 + 7}

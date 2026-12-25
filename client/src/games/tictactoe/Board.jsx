@@ -208,11 +208,7 @@ export default function TicTacToeBoard({ view, me, send, room }) {
                     ? 'bg-surface-2/40 border-line hover:bg-surface-2 hover:border-brass cursor-pointer active:scale-[0.97]'
                     : 'bg-surface-2/30 border-line/60 cursor-default'
                 } ${
-                  isLastMove && isOver
-                    ? 'ring-[3px] ring-lacquer ring-offset-2 ring-offset-surface'
-                    : isLastMove
-                    ? 'ring-2 ring-lacquer/40'
-                    : ''
+                  isLastMove ? 'ring-[3px] ring-last ring-offset-2 ring-offset-surface' : ''
                 } ${isOver && cell !== null && winSet.size > 0 && !isWinningCell ? 'opacity-55' : ''}`}
               >
                 <InkMark symbol={cell} isWinning={isWinningCell} />

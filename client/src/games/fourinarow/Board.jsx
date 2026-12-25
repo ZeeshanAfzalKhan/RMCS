@@ -257,7 +257,17 @@ export default function FourInARowBoard({ view, me, send, room }) {
             );
           })()}
           {last && view.phase === 'PLAYING' && (
-            <circle cx={cx(last.col)} cy={cy(last.row)} r="3" className="fill-on-lacquer/80" />
+            <circle
+              key={`last-${last.index}`}
+              cx={cx(last.col)}
+              cy={cy(last.row)}
+              r={HOLE}
+              fill="none"
+              className="stroke-last last-move-in"
+              style={{ animationDelay: `${300 + last.row * 45}ms` }}
+              strokeWidth="4.5"
+              pointerEvents="none"
+            />
           )}
           {last && view.phase === 'RESULT' && !view.abortedReason && (
             <circle
@@ -265,7 +275,7 @@ export default function FourInARowBoard({ view, me, send, room }) {
               cy={cy(last.row)}
               r={HOLE + 6}
               fill="none"
-              className="stroke-lacquer last-move-pulse"
+              className="stroke-last last-move-pulse"
               strokeWidth="3"
               strokeDasharray="4 3"
               pointerEvents="none"
